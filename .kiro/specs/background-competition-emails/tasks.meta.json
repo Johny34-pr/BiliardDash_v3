@@ -1,0 +1,620 @@
+{
+  "pbtResults": {
+    "2.2 Property test: a levél tartalma változatlan": {
+      "status": "passed",
+      "lastRunTimestamp": 1798216314341
+    },
+    "5.3 Property test: a feldolgozó legfeljebb egyszer küld, és kiüríti a sort": {
+      "status": "passed",
+      "lastRunTimestamp": 1798213700802
+    },
+    "6.3 Property test: a kérés útja nem küld, csak előjegyez": {
+      "status": "passed",
+      "lastRunTimestamp": 1798214525497
+    },
+    "6.4 Property test: az előjegyzés idempotens": {
+      "status": "passed",
+      "lastRunTimestamp": 1798214601471
+    },
+    "6.5 Property test: a lezárás a valós eredményt rögzíti": {
+      "status": "passed",
+      "lastRunTimestamp": 1798214728387
+    },
+    "7.3 Property test: sikeres nevezés egy visszaigazolást jegyez elő, elutasított egyet sem": {
+      "status": "passed",
+      "lastRunTimestamp": 1798215070473
+    }
+  },
+  "executionHistory": {
+    "1.1 Hamis küldő a tesztekhez": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207172524
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207186461
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207265993
+      }
+    ],
+    "1.2 Felderítő teszt írása és futtatása a javítatlan kódon": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207173875
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207274847
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207333184
+      }
+    ],
+    "2.1 Megőrzési példatesztek": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207174121
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207342648
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207457861
+      }
+    ],
+    "2.2 Property test: a levél tartalma változatlan": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207174346
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207467594
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207578316
+      }
+    ],
+    "3. Checkpoint: a felderítő teszt bukik, a megőrzési tesztek átmennek": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207174447
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207584948
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207605199
+      }
+    ],
+    "4.1 Migráció": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207174549
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207613012
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207895999
+      }
+    ],
+    "4.2 Teszt séma": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207174687
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207903868
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213167796
+      }
+    ],
+    "5.1 `App\\Models\\MailQueue`": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207174784
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213175766
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213372507
+      }
+    ],
+    "5.2 `App\\Services\\MailQueueService`": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207174882
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213385419
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213595419
+      }
+    ],
+    "5.3 Property test: a feldolgozó legfeljebb egyszer küld, és kiüríti a sort": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207174983
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213606436
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213714463
+      }
+    ],
+    "5.4 Példatesztek a levélsorhoz": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207175091
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213722505
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213756702
+      }
+    ],
+    "6.1 `CompetitionNotification` bővítése": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207175192
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213767520
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213987621
+      }
+    ],
+    "6.2 `NotificationService` átállítása előjegyzésre": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207175297
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214009181
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214407894
+      }
+    ],
+    "6.3 Property test: a kérés útja nem küld, csak előjegyez": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207175402
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214417882
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214540222
+      }
+    ],
+    "6.4 Property test: az előjegyzés idempotens": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207175501
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214548574
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214616751
+      }
+    ],
+    "6.5 Property test: a lezárás a valós eredményt rögzíti": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207175600
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214627258
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214744166
+      }
+    ],
+    "7.1 `EmailService::buildRegistrationConfirmation()`": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207175715
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214753909
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214831457
+      }
+    ],
+    "7.2 `CompetitionService::registerForCompetition()` 5. lépése": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207175829
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214842311
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214940246
+      }
+    ],
+    "7.3 Property test: sikeres nevezés egy visszaigazolást jegyez elő, elutasított egyet sem": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207175945
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214951815
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215087207
+      }
+    ],
+    "7.4 Példateszt: az előjegyzés hibája nem vonja vissza a nevezést": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176056
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215096204
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215160454
+      }
+    ],
+    "8.1 `AdminController` átállítása": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176165
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215174213
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215314425
+      }
+    ],
+    "8.2 Versenylista nézet": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176260
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215324911
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215559798
+      }
+    ],
+    "8.3 Példatesztek a visszajelzéshez": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176363
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215567856
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215693222
+      }
+    ],
+    "9.1 `tools/process-mail-queue.php`": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176455
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215707723
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215943985
+      }
+    ],
+    "9.2 `tools/send-notifications.php` igazítása": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176562
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215953807
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216052244
+      }
+    ],
+    "9.3 Beállítások és dokumentáció": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176648
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216062980
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216218211
+      }
+    ],
+    "10.1 A felderítő teszt most átmegy": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176744
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216227235
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216279096
+      }
+    ],
+    "10.2 A megőrzési tesztek továbbra is átmennek": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176838
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216287081
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216326851
+      }
+    ],
+    "10.3 Integrációs teszt `log` átvitellel": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207176929
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216335950
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216421349
+      }
+    ],
+    "10.4 Teljes tesztkészlet": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207177010
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216428885
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216495464
+      }
+    ],
+    "11. Checkpoint: kézi füstteszt": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207177124
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216513012
+      },
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216867160
+      }
+    ],
+    "1. Felderítő teszt: a kérés útja címzettenként küld": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207333298
+      }
+    ],
+    "2. Megőrzési tesztek a javítatlan kódon": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798207578413
+      }
+    ],
+    "4. Adatbázis séma": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213168016
+      }
+    ],
+    "5. Levélsor réteg": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798213756846
+      }
+    ],
+    "6. Értesítések előjegyzése": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798214744399
+      }
+    ],
+    "7. Nevezési visszaigazolás visszakapcsolása": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215160586
+      }
+    ],
+    "8. Szervezői felület": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798215693348
+      }
+    ],
+    "9. Háttérfeldolgozó és beállítások": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216218431
+      }
+    ],
+    "10. Regressziós és integrációs ellenőrzés": [
+      {
+        "executionId": "5f30acca-2a97-4e58-881a-922513041a53",
+        "chatSessionId": "sess_ff9eda9b-a011-4042-9138-ccd5247d4d35",
+        "timestamp": 1798216495586
+      }
+    ]
+  }
+}

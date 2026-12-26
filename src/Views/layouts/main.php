@@ -52,6 +52,10 @@
 
     <?php require __DIR__ . '/../partials/footer.php'; ?>
 
+    <?php if (snowEnabled()): ?>
+        <canvas id="snow-canvas" class="snow-overlay no-print" aria-hidden="true" data-snow></canvas>
+    <?php endif; ?>
+
     <!-- defer: a szkript nem tartja fel a megjelenítést, a DOM elkészülte után fut -->
     <script src="<?= e(asset('js/app.js')) ?>" defer></script>
 </body>

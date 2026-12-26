@@ -49,6 +49,12 @@ composer.phar
 /logs/
 
 # ==========================================================================
+# Futásidejű zárfájlok
+# ==========================================================================
+# A tools/process-mail-queue.php zárfájlja (átfedő cron futások ellen).
+/storage/locks/
+
+# ==========================================================================
 # Adatbázis mentések
 # ==========================================================================
 # A database/migrations/ alatti .sql fájlok verziókövetettek, az ad hoc

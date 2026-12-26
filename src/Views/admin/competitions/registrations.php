@@ -9,6 +9,7 @@
  * @var array $competition   Verseny adatok (id, name, date, venue, registrant_count)
  * @var array $registrations Nevezések tömbje (full_name, email, phone, registered_at)
  * @var array $users         Még nem nevezett fiókok (id, name, email, city)
+ * @var array $reassignmentUsers Az admin átkötéshez választható fiókok
  * @var array $errors        Az előző felvitel hibái (mező => üzenet)
  * @var array $data          Az előző felvitel adatai (sticky form)
  */
@@ -238,6 +239,24 @@ $fieldClass = static fn(bool $hasError): string => 'field' . ($hasError ? ' fiel
                             </td>
                             <td>
                                 <div class="flex justify-end">
+                                    <form method="POST" action="/admin/versenyek/nevezes/<?= e($registration['id']) ?>/felhasznalo"
+                                          class="flex items-center gap-2">
+                                        <label for="registration-user-<?= e($registration['id']) ?>" class="sr-only">Fiók</label>
+                                        <select id="registration-user-<?= e($registration['id']) ?>" name="user_id"
+                                                class="field field-sm" required>
+                                            <option value="">Fiókhoz kötés…</option>
+                                            <?php foreach ($reassignmentUsers as $user): ?>
+                                                <?php if ($user['id'] === $registration['created_by_user_id']
+                                                    || !in_array($user['id'], array_column($registrations, 'created_by_user_id'), true)): ?>
+                                                    <option value="<?= e($user['id']) ?>"
+                                                        <?= $user['id'] === $registration['created_by_user_id'] ? 'selected' : '' ?>>
+                                                        <?= e($user['name']) ?> &middot; <?= e($user['email']) ?>
+                                                    </option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button type="submit" class="btn btn-secondary btn-sm">Átkötés</button>
+                                    </form>
                                     <form method="POST" action="/admin/versenyek/nevezes/<?= e($registration['id']) ?>/torol"
                                           data-confirm="Biztosan törlöd <?= e($registration['full_name']) ?> nevezését? A művelet nem visszavonható.">
                                         <button type="submit" class="btn btn-danger btn-sm">Törlés</button>

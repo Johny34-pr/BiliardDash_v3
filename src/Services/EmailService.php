@@ -54,11 +54,27 @@ class EmailService
      */
     public function sendRegistrationConfirmation(string $to, array $data): bool
     {
-        return $this->send(
-            $to,
-            "Nevezés visszaigazolás - {$data['competitionName']}",
-            $this->buildHtmlBody($data)
-        );
+        $message = $this->buildRegistrationConfirmation($data);
+
+        return $this->send($to, $message['subject'], $message['html']);
+    }
+
+    /**
+     * A nevezési visszaigazolás tárgya és kész HTML törzse, küldés nélkül.
+     *
+     * Ugyanazt adja, amit a sendRegistrationConfirmation() kiküld, így a
+     * levél előjegyezhető, és a háttérfeldolgozó változatlan tartalommal
+     * küldi ki.
+     *
+     * @param array $data Nevezési adatok: competitionName, competitionDate, competitionVenue, fullName, email, phone
+     * @return array{subject:string, html:string}
+     */
+    public function buildRegistrationConfirmation(array $data): array
+    {
+        return [
+            'subject' => "Nevezés visszaigazolás - {$data['competitionName']}",
+            'html' => $this->buildHtmlBody($data),
+        ];
     }
 
     /**

@@ -43,6 +43,15 @@ return [
                 . 'versenyrendszerért felelős egyesület, a Magyar Biliárd Szövetség bábus szakága. Itt találhatók a szezonra '
                 . 'vonatkozó döntések, a versenynaptár és a hivatalos szabályzatok.',
         ],
+        'cueva' => [
+            'name' => 'CUEVA',
+            'url' => 'https://cueva.hu/',
+            'description' => 'Bábus biliárd és EuroKegel versenyek lebonyolítására készült '
+                . 'versenyszervező szoftver és digitális eredménykövető rendszer. '
+                . 'Kezeli a nevezőket, automatizálja a csoport- és mérkőzésbeosztást, '
+                . 'az asztalkiosztást és a statisztikákat, valamint digitális írótáblákkal '
+                . 'és helyszíni kijelzőkkel is összekapcsolható.',
+        ],
     ],
 
     /*

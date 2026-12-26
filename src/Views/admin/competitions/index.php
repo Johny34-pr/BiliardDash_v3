@@ -5,11 +5,88 @@
  * A táblázat mobilon vízszintesen görgethető (.table-scroll), így nem
  * keletkezik vízszintes oldalgörgetés (Requirement 7.1).
  *
- * @var array $competitions      Versenyek tömbje
- * @var array $sentNotifications Verseny => [értesítés fajtája => true]
- * @var int   $recipientCount    Hány tag kapná meg a körlevelet
+ * @var array       $competitions         Versenyek tömbje
+ * @var array       $notificationStatuses Verseny => fajta => {status, queued, sent, failed, last_error}
+ * @var string|null $oldestPendingAt      A legrégebbi függő sorelem létrehozása (Y-m-d H:i:s)
+ * @var int         $recipientCount       Hány tag kapná meg a körlevelet
  */
+use App\Models\CompetitionNotification;
+
 $now = new DateTimeImmutable();
+$notificationStatuses = $notificationStatuses ?? [];
+$recipientCount = (int) ($recipientCount ?? 0);
+
+// Ha a legrégebbi függő levél 10 percnél régebben vár, a percenként futó
+// háttérfeldolgozó (cron) valószínűleg nincs beállítva vagy leállt
+$queueStalledSince = null;
+
+if (!empty($oldestPendingAt)) {
+    $oldestPending = new DateTimeImmutable($oldestPendingAt);
+
+    if ($oldestPending < $now->modify('-10 minutes')) {
+        $queueStalledSince = $oldestPending;
+    }
+}
+
+/**
+ * Egy értesítés állapotjelvénye. Csak akkor ír ki valamit, ha az
+ * értesítésnek van állapota (előjegyezve, kiküldve vagy sikertelen).
+ *
+ * @param array|null $status A getStatuses() egy eleme
+ * @param string     $label  Az értesítés rövid neve (Kiírás, Nevezés)
+ */
+$renderNotificationStatus = static function (?array $status, string $label): void {
+    if ($status === null) {
+        return;
+    }
+
+    $queued = (int) ($status['queued'] ?? 0);
+    $sentCount = (int) ($status['sent'] ?? 0);
+    $failedCount = (int) ($status['failed'] ?? 0);
+
+    switch ($status['status'] ?? '') {
+        case CompetitionNotification::STATUS_QUEUED:
+            ?>
+            <span class="badge badge-gold tabular-nums" title="A levelek a háttérben mennek ki">
+                <?= e($label) ?>: előjegyezve (<?= $sentCount + $failedCount ?>/<?= $queued ?>)
+            </span>
+            <?php
+            break;
+
+        case CompetitionNotification::STATUS_SENT:
+            ?>
+            <span class="badge badge-green tabular-nums">
+                <?= e($label) ?> kiküldve (<?= $sentCount ?><?= $failedCount > 0 ? ', ' . $failedCount . ' sikertelen' : '' ?>)
+            </span>
+            <?php
+            break;
+
+        case CompetitionNotification::STATUS_FAILED:
+            $error = trim((string) ($status['last_error'] ?? ''));
+            ?>
+            <span class="badge badge-red"><?= e($label) ?>: sikertelen</span>
+            <?php if ($error !== ''): ?>
+                <span class="block text-xs text-sand-500 max-w-sm" title="<?= e($error) ?>">
+                    <?= e(mb_strimwidth($error, 0, 160, '…')) ?>
+                </span>
+            <?php endif; ?>
+            <?php
+            break;
+    }
+};
+
+/**
+ * Küldés (vagy sikertelen értesítésnél újraküldés) űrlap
+ */
+$renderSendForm = static function (string $competitionId, string $kind, string $buttonLabel, string $confirm): void {
+    ?>
+    <form method="POST" action="/admin/versenyek/<?= e($competitionId) ?>/ertesites"
+          data-confirm="<?= e($confirm) ?>">
+        <input type="hidden" name="kind" value="<?= e($kind) ?>">
+        <button type="submit" class="btn btn-ghost btn-sm"><?= e($buttonLabel) ?></button>
+    </form>
+    <?php
+};
 ?>
 <header class="flex flex-wrap items-end justify-between gap-4 mb-7">
     <div>
@@ -26,6 +103,24 @@ $now = new DateTimeImmutable();
         Új verseny
     </a>
 </header>
+
+<?php if ($queueStalledSince !== null): ?>
+    <div class="alert alert-warning mb-7" role="alert">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+        </svg>
+        <div class="text-sm">
+            <p class="alert-title mb-0.5">A háttérben futó levélküldő valószínűleg nem fut</p>
+            <p>
+                A legrégebbi kiküldésre váró levél
+                <time datetime="<?= e($queueStalledSince->format('Y-m-d H:i:s')) ?>"><?= $queueStalledSince->format('Y. m. d. H:i') ?></time>
+                óta vár. A leveleket egy percenként futó ütemezett feladat (cron) küldi ki:
+                <code>php tools/process-mail-queue.php</code>. Ellenőrizd a tárhely
+                kezelőfelületén, hogy ez be van-e állítva.
+            </p>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php if (empty($competitions)): ?>
     <div class="empty-state">
@@ -66,10 +161,12 @@ $now = new DateTimeImmutable();
                         $deadlinePassed = new DateTimeImmutable($competition['registration_deadline']) <= $now;
                         $isOpen = !$notYetOpen && !$deadlinePassed;
 
-                        // Melyik körlevél ment már ki erről a versenyről
-                        $sent = $sentNotifications[$competition['id']] ?? [];
-                        $announcedSent = isset($sent[\App\Models\CompetitionNotification::KIND_ANNOUNCED]);
-                        $openSent = isset($sent[\App\Models\CompetitionNotification::KIND_REGISTRATION_OPEN]);
+                        // A két körlevél állapota (null: még nem volt előjegyezve)
+                        $statuses = $notificationStatuses[$competition['id']] ?? [];
+                        $announcedStatus = $statuses[CompetitionNotification::KIND_ANNOUNCED] ?? null;
+                        $openStatus = $statuses[CompetitionNotification::KIND_REGISTRATION_OPEN] ?? null;
+                        $announcedFailed = ($announcedStatus['status'] ?? null) === CompetitionNotification::STATUS_FAILED;
+                        $openFailed = ($openStatus['status'] ?? null) === CompetitionNotification::STATUS_FAILED;
                         ?>
                         <tr>
                             <td>
@@ -126,35 +223,53 @@ $now = new DateTimeImmutable();
                             </td>
                             <!--
                                 Értesítések állapota és kiküldése
-                                A kiment körlevél nem küldhető újra: a gomb
-                                helyén jelvény jelenik meg. A kétszeres
-                                kiküldést az adatbázis is kizárja, ez csak a
-                                felület oldali visszajelzés.
+                                Az előjegyzett vagy kiment körlevél nem
+                                küldhető újra: a gomb helyén állapotjelvény
+                                jelenik meg. A sikertelen körlevél a hiba
+                                okával és újraküldés gombbal látszik. A
+                                kétszeres kiküldést az adatbázis is kizárja,
+                                ez csak a felület oldali visszajelzés.
                             -->
                             <td>
                                 <div class="flex flex-col items-start gap-1.5">
-                                    <?php if ($announcedSent): ?>
-                                        <span class="badge badge-green">Kiírás kiküldve</span>
-                                    <?php else: ?>
-                                        <form method="POST" action="/admin/versenyek/<?= e($competition['id']) ?>/ertesites"
-                                              data-confirm="Kiküldjük a versenykiírást <?= (int) $recipientCount ?> tagnak. Ez egyszer küldhető el. Folytatod?">
-                                            <input type="hidden" name="kind" value="announced">
-                                            <button type="submit" class="btn btn-ghost btn-sm">Kiírás küldése</button>
-                                        </form>
+                                    <?php $renderNotificationStatus($announcedStatus, 'Kiírás'); ?>
+
+                                    <?php if ($announcedStatus === null): ?>
+                                        <?php $renderSendForm(
+                                            (string) $competition['id'],
+                                            CompetitionNotification::KIND_ANNOUNCED,
+                                            'Kiírás küldése',
+                                            'Kiküldjük a versenykiírást ' . $recipientCount . ' tagnak. Ez egyszer küldhető el. Folytatod?'
+                                        ); ?>
+                                    <?php elseif ($announcedFailed): ?>
+                                        <?php $renderSendForm(
+                                            (string) $competition['id'],
+                                            CompetitionNotification::KIND_ANNOUNCED,
+                                            'Kiírás újraküldése',
+                                            'Újra kiküldjük a versenykiírást ' . $recipientCount . ' tagnak. Folytatod?'
+                                        ); ?>
                                     <?php endif; ?>
 
-                                    <?php if ($openSent): ?>
-                                        <span class="badge badge-green">Nevezés kiküldve</span>
-                                    <?php elseif ($notYetOpen): ?>
+                                    <?php $renderNotificationStatus($openStatus, 'Nevezés'); ?>
+
+                                    <?php if ($openStatus === null && $notYetOpen): ?>
                                         <span class="badge badge-neutral" title="A nevezés megnyílásakor automatikusan kimegy">
                                             Nevezés: várakozik
                                         </span>
-                                    <?php elseif (!$deadlinePassed): ?>
-                                        <form method="POST" action="/admin/versenyek/<?= e($competition['id']) ?>/ertesites"
-                                              data-confirm="Kiküldjük a nevezésindítási értesítést <?= (int) $recipientCount ?> tagnak. Ez egyszer küldhető el. Folytatod?">
-                                            <input type="hidden" name="kind" value="registration_open">
-                                            <button type="submit" class="btn btn-ghost btn-sm">Nevezés küldése</button>
-                                        </form>
+                                    <?php elseif ($openStatus === null && !$deadlinePassed): ?>
+                                        <?php $renderSendForm(
+                                            (string) $competition['id'],
+                                            CompetitionNotification::KIND_REGISTRATION_OPEN,
+                                            'Nevezés küldése',
+                                            'Kiküldjük a nevezésindítási értesítést ' . $recipientCount . ' tagnak. Ez egyszer küldhető el. Folytatod?'
+                                        ); ?>
+                                    <?php elseif ($openFailed && !$notYetOpen && !$deadlinePassed): ?>
+                                        <?php $renderSendForm(
+                                            (string) $competition['id'],
+                                            CompetitionNotification::KIND_REGISTRATION_OPEN,
+                                            'Nevezés újraküldése',
+                                            'Újra kiküldjük a nevezésindítási értesítést ' . $recipientCount . ' tagnak. Folytatod?'
+                                        ); ?>
                                     <?php endif; ?>
                                 </div>
                             </td>

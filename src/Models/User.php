@@ -77,14 +77,57 @@ class User
      */
     public function findAll(): array
     {
-        $stmt = $this->db->query(
+        return $this->findAllForAdmin();
+    }
+
+    /**
+     * Felhasználók szűrt és rendezett listája a szervezői felülethez.
+     *
+     * A rendezési oszlop nem kerül közvetlenül a kérésből az SQL-be:
+     * kizárólag az itt engedélyezett leképezés használható.
+     *
+     * @return array<array{id:string, name:string, email:string, phone:string, city:string, created_at:string, registration_count:int}>
+     */
+    public function findAllForAdmin(string $search = '', string $sort = 'created_at', string $direction = 'desc'): array
+    {
+        $sortColumns = [
+            'name' => 'u.name',
+            'email' => 'u.email',
+            'phone' => 'u.phone',
+            'city' => 'u.city',
+            'registrations' => 'registration_count',
+            'created_at' => 'u.created_at',
+        ];
+        $orderBy = $sortColumns[$sort] ?? $sortColumns['created_at'];
+        $orderDirection = strtolower($direction) === 'asc' ? 'ASC' : 'DESC';
+
+        $where = '';
+        $params = [];
+
+        if ($search !== '') {
+            $where = 'WHERE u.name LIKE :search_name
+                      OR u.email LIKE :search_email
+                      OR u.phone LIKE :search_phone
+                      OR u.city LIKE :search_city';
+            $searchValue = '%' . $search . '%';
+            $params = [
+                ':search_name' => $searchValue,
+                ':search_email' => $searchValue,
+                ':search_phone' => $searchValue,
+                ':search_city' => $searchValue,
+            ];
+        }
+
+        $stmt = $this->db->prepare(
             'SELECT u.id, u.name, u.email, u.phone, u.city, u.created_at,
                     COUNT(r.id) AS registration_count
              FROM users u
              LEFT JOIN registrations r ON r.created_by_user_id = u.id
+             ' . $where . '
              GROUP BY u.id, u.name, u.email, u.phone, u.city, u.created_at
-             ORDER BY u.created_at DESC'
+             ORDER BY ' . $orderBy . ' ' . $orderDirection . ', u.id ASC'
         );
+        $stmt->execute($params);
 
         return $stmt->fetchAll();
     }

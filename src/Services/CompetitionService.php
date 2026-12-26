@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\AppException;
 use App\Models\Competition;
 use App\Models\Registration;
+use App\Models\User;
 use PDO;
 use Ramsey\Uuid\Uuid;
 
@@ -14,11 +15,23 @@ class CompetitionService
 {
     private Competition $competitionModel;
     private Registration $registrationModel;
+    private User $userModel;
+    private MailQueueService $mailQueue;
 
-    public function __construct(private PDO $db, private EmailService $emailService)
-    {
+    /**
+     * @param MailQueueService|null $mailQueue A visszaigazolások levélsora;
+     *        alapértelmezés szerint ugyanazzal a kapcsolattal jön létre. A
+     *        tesztek ezen át adhatnak meg más (például hibát dobó) sort.
+     */
+    public function __construct(
+        private PDO $db,
+        private EmailService $emailService,
+        ?MailQueueService $mailQueue = null
+    ) {
         $this->competitionModel = new Competition($db);
         $this->registrationModel = new Registration($db);
+        $this->userModel = new User($db);
+        $this->mailQueue = $mailQueue ?? new MailQueueService($db, $emailService);
     }
 
     /**
@@ -376,7 +389,8 @@ class CompetitionService
      * 2. Duplikáció ellenőrzés
      * 3. Nevezés mentése
      * 4. Nevezőszám növelése
-     * 5. Visszaigazoló email küldés triggerelése
+     * 5. Visszaigazoló levél előjegyzése a levélsorba (a mentés után;
+     *    hibája nem vonja vissza a nevezést)
      *
      * @param string|null $createdByUserId A rögzítő felhasználó azonosítója,
      *                                     vagy null vendégnevezés esetén. A nevező
@@ -385,7 +399,12 @@ class CompetitionService
      * @return array{id:string, competition_id:string, full_name:string, email:string, phone:string, registered_at:string}
      * @throws AppException
      */
-    public function registerForCompetition(string $competitionId, array $data, ?string $createdByUserId = null): array
+    public function registerForCompetition(
+        string $competitionId,
+        array $data,
+        ?string $createdByUserId = null,
+        bool $allowLateRegistration = false
+    ): array
     {
         $competition = $this->competitionModel->findById($competitionId);
 
@@ -399,7 +418,7 @@ class CompetitionService
         }
 
         // 1b. Határidő ellenőrzés
-        if ($this->isDeadlinePassed($competition)) {
+        if (!$allowLateRegistration && $this->isDeadlinePassed($competition)) {
             throw AppException::deadlinePassed('A nevezési határidő lejárt');
         }
 
@@ -422,18 +441,48 @@ class CompetitionService
         // 4. Nevezőszám növelése
         $this->competitionModel->incrementRegistrantCount($competitionId);
 
-        // 5. Email küldés triggerelése
-        /*$this->emailService->sendRegistrationConfirmation($data['email'], [
-            'competitionName' => $competition['name'],
-            'competitionDate' => $competition['date'],
-            'competitionVenue' => $competition['venue'],
-            'fullName' => $data['fullName'],
-            'email' => $data['email'],
-            'phone' => $data['phone'],
-        ]);*/
+        // 5. Visszaigazoló levél előjegyzése (a háttérfeldolgozó küldi ki)
+        $this->enqueueRegistrationConfirmation($registrationId, $competition, $data);
 
         // Visszatérés a rögzített nevezéssel
         return $this->registrationModel->findByCompetitionAndEmail($competitionId, $data['email']);
+    }
+
+    /**
+     * A nevezési visszaigazolás előjegyzése a levélsorba, küldés nélkül.
+     *
+     * A kulcs 'r:{registration_id}', így egy nevezéshez legfeljebb egy
+     * visszaigazolás kerül a sorba. A nevezés ekkor már rögzítve van: az
+     * előjegyzés bármilyen hibája csak naplózódik, a nevezést nem vonja
+     * vissza, és a nevező felé sem jelenik meg hibaként.
+     *
+     * @param array<string, mixed> $competition
+     * @param array{fullName:string, email:string, phone:string} $data
+     */
+    private function enqueueRegistrationConfirmation(string $registrationId, array $competition, array $data): void
+    {
+        try {
+            $message = $this->emailService->buildRegistrationConfirmation([
+                'competitionName' => $competition['name'],
+                'competitionDate' => $competition['date'],
+                'competitionVenue' => $competition['venue'],
+                'fullName' => $data['fullName'],
+                'email' => $data['email'],
+                'phone' => $data['phone'],
+            ]);
+
+            $this->mailQueue->enqueueOne(
+                'r:' . $registrationId,
+                (string) $data['email'],
+                $message['subject'],
+                $message['html']
+            );
+        } catch (\Throwable $e) {
+            error_log(
+                '[CompetitionService] A nevezési visszaigazolás előjegyzése sikertelen (nevezés: '
+                . $registrationId . '): ' . $e->getMessage()
+            );
+        }
     }
 
     /**
@@ -482,9 +531,8 @@ class CompetitionService
      *     vendégnevezés marad. A névsorban ugyanúgy szerepel, csak nem
      *     tartozik fiókhoz.
      *
-     * A nyitódátumot és a határidőt itt SEM lépjük át: ha a szervezőnek a
-     * határidő után kell nevezőt felvinnie, előbb a határidőt módosítja. Így
-     * a nevezői lista és a meghirdetett határidő nem mond ellent egymásnak.
+     * A nyitódátumot itt is ellenőrizzük, a nevezési határidőn viszont az
+     * adminisztrátori felvitel szándékosan átmehet.
      *
      * @param array{fullName:string, email:string, phone:string} $data
      * @param string|null $userId A nevező fiókja, vagy null fiók nélküli játékosnál
@@ -497,7 +545,7 @@ class CompetitionService
             throw AppException::duplicateEntry('Ez a fiók már nevezett erre a versenyre');
         }
 
-        return $this->registerForCompetition($competitionId, $data, $userId);
+        return $this->registerForCompetition($competitionId, $data, $userId, true);
     }
 
     /**
@@ -520,6 +568,55 @@ class CompetitionService
     public function getRegistrations(string $competitionId): array
     {
         return $this->registrationModel->findByCompetitionId($competitionId);
+    }
+
+    /**
+     * Nevezés átkötése másik fiókhoz, az eredeti nevezési időpont
+     * megtartásával.
+     *
+     * @throws AppException Ha a nevezés vagy a célfiók nem létezik, illetve
+     *                      a célfiók már nevezett erre a versenyre.
+     */
+    public function reassignRegistration(string $registrationId, string $userId): string
+    {
+        $registration = $this->registrationModel->findById($registrationId);
+
+        if ($registration === null) {
+            throw AppException::notFound('A nevezés nem található');
+        }
+
+        $user = $this->userModel->findById($userId);
+
+        if ($user === null) {
+            throw AppException::notFound('A felhasználó nem található');
+        }
+
+        if ($registration['created_by_user_id'] !== $userId
+            && $this->hasUserRegistered($registration['competition_id'], $userId)
+        ) {
+            throw AppException::duplicateEntry('Ez a fiók már nevezett erre a versenyre');
+        }
+
+        $emailRegistration = $this->registrationModel->findByCompetitionAndEmail(
+            $registration['competition_id'],
+            $user['email']
+        );
+
+        if ($emailRegistration !== null && $emailRegistration['id'] !== $registrationId) {
+            throw AppException::duplicateEntry(
+                'Ezzel az e-mail címmel már szerepel nevezés ezen a versenyen'
+            );
+        }
+
+        $this->registrationModel->assignToUser(
+            $registrationId,
+            $userId,
+            $user['name'],
+            $user['email'],
+            $user['phone']
+        );
+
+        return $registration['competition_id'];
     }
 
     /**

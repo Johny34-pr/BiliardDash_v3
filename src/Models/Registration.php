@@ -182,6 +182,34 @@ class Registration
     }
 
     /**
+     * Nevezés fiókhoz kapcsolása, a nevezés időpontjának megtartásával.
+     */
+    public function assignToUser(
+        string $id,
+        string $userId,
+        string $fullName,
+        string $email,
+        string $phone
+    ): bool {
+        $stmt = $this->db->prepare(
+            'UPDATE registrations
+             SET created_by_user_id = :user_id,
+                 full_name = :full_name,
+                 email = :email,
+                 phone = :phone
+             WHERE id = :id'
+        );
+
+        return $stmt->execute([
+            ':id' => $id,
+            ':user_id' => $userId,
+            ':full_name' => $fullName,
+            ':email' => $email,
+            ':phone' => $phone,
+        ]);
+    }
+
+    /**
      * Elérhetőségi adatok eltávolítása a nevezésről, a név megtartásával.
      *
      * A fiók törlésekor a LEZÁRULT versenyek nevezéseinél használjuk. A

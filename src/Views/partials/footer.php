@@ -34,6 +34,10 @@ if (rankingEnabled()) {
     $footerPages[] = ['url' => '/ranglista', 'label' => 'Ranglista'];
 }
 
+if (supportersEnabled()) {
+    $footerPages[] = ['url' => '/tamogatok', 'label' => 'Támogatók'];
+}
+
 if (forumEnabled()) {
     $footerPages[] = ['url' => '/forum', 'label' => 'Fórum'];
 }
@@ -162,6 +166,9 @@ if ($footerBroadcast !== null) {
         <div class="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
             <p class="text-xs text-white/45">
                 &copy; <?= date('Y') ?> Okányi Biliárd Klub. Minden jog fenntartva.
+            </p>
+            <p class="text-xs text-white/45">
+                Készítette: Kincses István
             </p>
             <nav class="flex items-center gap-4" aria-label="Jogi információk">
                 <a href="/adatkezeles" class="text-xs text-white/45 hover:text-white transition-colors">

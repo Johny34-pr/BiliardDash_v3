@@ -451,6 +451,11 @@ summary.btn::-webkit-details-marker {
     color: var(--sand-700);
 }
 
+.badge-red {
+    background-color: #fee4e2;
+    color: #912018;
+}
+
 /* ---- Üres állapot ---------------------------------------------------- */
 
 .empty-state {
@@ -593,6 +598,24 @@ summary.btn::-webkit-details-marker {
 /* Mobil menü kinyitás animáció */
 #mobile-menu:not(.hidden) {
     animation: menuReveal 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * A mobil menü a fejléc alatt lebegő panel, nem a dokumentum része. Így a
+ * hosszú menü saját görgethető területet kap, és nem kell az oldal aljára
+ * görgetni a rejtett menüpontok eléréséhez.
+ */
+@media (max-width: 767px) {
+    #mobile-menu {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        max-height: calc(100dvh - var(--site-header-height));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
 }
 
 /* ---- Fiókmenü (fejléc lenyíló) ---------------------------------------- */
@@ -1159,11 +1182,32 @@ img.error-placeholder {
 .reveal-4 { animation-delay: 0.16s; }
 .reveal-5 { animation-delay: 0.20s; }
 
+/* ---- Hóesés effekt (kapcsolható szezonális látványelem) --------------- */
+
+/*
+ * A vászon a teljes nézetablakot lefedi, de a pointer-events: none miatt
+ * minden kattintást, görgetést és szövegkijelölést átenged az alatta lévő
+ * tartalomnak. A z-index a ragadós fejléc (50) fölött, de a lenyíló
+ * fiókmenü (60) és a lightbox alatt áll.
+ */
+.snow-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 55;
+}
+
 /*
  * Csökkentett mozgás igény tiszteletben tartása.
  * Akadálymentességi jó gyakorlat: minden animáció és átmenet kikapcsolása.
  */
 @media (prefers-reduced-motion: reduce) {
+    .snow-overlay {
+        display: none !important;
+    }
+
     html {
         scroll-behavior: auto;
     }

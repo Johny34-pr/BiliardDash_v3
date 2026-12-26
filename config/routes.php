@@ -74,6 +74,11 @@ if (rankingEnabled()) {
     $router->get('/ranglista/{seasonId}', 'RankingController@show');
 }
 
+// === Támogatók (kapcsolható modul) ===
+if (supportersEnabled()) {
+    $router->get('/tamogatok', 'SupporterController@index');
+}
+
 // === Fórum (kommentelés vendégként és belépve) ===
 //
 // A fórum kapcsolható modul, és alapértelmezetten inaktív. Kikapcsolt
@@ -159,6 +164,7 @@ $router->post('/admin/versenyek/{id}/jegyzokonyv', 'AdminController@protocolUplo
 $router->post('/admin/versenyek/{id}/jegyzokonyv/torol', 'AdminController@protocolDelete');
 // Egy konkrét nevezés törlése szervezői jogkörben
 $router->post('/admin/versenyek/nevezes/{id}/torol', 'AdminController@registrationDelete');
+$router->post('/admin/versenyek/nevezes/{id}/felhasznalo', 'AdminController@registrationReassign');
 
 // Admin - Közvetítések
 // Lista, felvitel és szerkesztés egy oldalon, a szezonokhoz hasonlóan: a
@@ -232,4 +238,12 @@ if (forumEnabled()) {
     $router->post('/admin/forum/{id}/elrejt', 'AdminController@topicToggleHidden');
     $router->post('/admin/forum/{id}/lezar', 'AdminController@topicToggleLocked');
     $router->post('/admin/forum/{id}/torol', 'AdminController@topicDelete');
+}
+
+// Admin - Támogatók (kapcsolható modul)
+if (supportersEnabled()) {
+    $router->get('/admin/tamogatok', 'AdminController@supporterList');
+    $router->post('/admin/tamogatok/uj', 'AdminController@supporterStore');
+    $router->post('/admin/tamogatok/{id}/szerkeszt', 'AdminController@supporterUpdate');
+    $router->post('/admin/tamogatok/{id}/torol', 'AdminController@supporterDelete');
 }

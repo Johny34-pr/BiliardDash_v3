@@ -38,6 +38,11 @@ if (rankingEnabled()) {
     array_splice($navItems, 3, 0, [['url' => '/ranglista', 'label' => 'Ranglista']]);
 }
 
+// A támogatók oldal kapcsolható modul, alapértelmezetten aktív.
+if (supportersEnabled()) {
+    $navItems[] = ['url' => '/tamogatok', 'label' => 'Támogatók'];
+}
+
 // A fórum kapcsolható modul: csak akkor kerül a menübe, ha a szervező
 // bekapcsolta. Kikapcsolt állapotban az útvonalai sem léteznek, ezért egy
 // itt hagyott menüpont törött hivatkozás lenne.

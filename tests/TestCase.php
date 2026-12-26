@@ -87,6 +87,14 @@ abstract class TestCase extends PHPUnitTestCase
     }
 
     /**
+     * A támogatók modul be- vagy kikapcsolása a teszt idejére.
+     */
+    protected function setSupportersEnabled(bool $enabled): void
+    {
+        (new SettingsService($this->db))->setEnabled(SettingsService::SUPPORTERS_ENABLED, $enabled);
+    }
+
+    /**
      * NewsService factory metódus.
      */
     protected function createNewsService(): NewsService
@@ -110,6 +118,13 @@ abstract class TestCase extends PHPUnitTestCase
         $mockEmailService = Mockery::mock(EmailService::class);
         $mockEmailService->shouldReceive('sendRegistrationConfirmation')
             ->andReturn(true);
+        // A nevezés a visszaigazolást előjegyzi: a tartalmat ez adja
+        $mockEmailService->shouldReceive('buildRegistrationConfirmation')
+            ->andReturnUsing(static fn (array $data): array => [
+                'subject' => 'Nevezés visszaigazolás - ' . $data['competitionName'],
+                'html' => '<p>Kedves ' . htmlspecialchars((string) $data['fullName'], ENT_QUOTES, 'UTF-8')
+                    . '! A nevezésedet rögzítettük.</p>',
+            ]);
 
         return new CompetitionService($this->db, $mockEmailService);
     }
@@ -408,18 +423,58 @@ abstract class TestCase extends PHPUnitTestCase
             )
         ');
 
+        // Támogatók: cégek és magánszemélyek támogatási fokozattal
+        $this->db->exec('
+            CREATE TABLE IF NOT EXISTS supporters (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                supporter_type TEXT NOT NULL DEFAULT \'company\',
+                tier TEXT NOT NULL DEFAULT \'supporter\',
+                description TEXT DEFAULT NULL,
+                website_url TEXT DEFAULT NULL,
+                logo_path TEXT DEFAULT NULL,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT DEFAULT (datetime(\'now\')),
+                updated_at TEXT DEFAULT (datetime(\'now\'))
+            )
+        ');
+
         // Kiküldött értesítések: az (competition_id, kind) egyediség a
-        // kétszeres kiküldés elleni védelem
+        // kétszeres kiküldés elleni védelem. Az állapot (queued | sent |
+        // failed) alapértéke 'sent', mint a 016-os migrációban.
         $this->db->exec('
             CREATE TABLE IF NOT EXISTS competition_notifications (
                 id TEXT PRIMARY KEY,
                 competition_id TEXT NOT NULL,
                 kind TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT \'sent\',
+                queued_count INTEGER NOT NULL DEFAULT 0,
                 recipient_count INTEGER NOT NULL DEFAULT 0,
                 failed_count INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT DEFAULT NULL,
                 sent_at TEXT DEFAULT (datetime(\'now\')),
                 UNIQUE (competition_id, kind),
                 FOREIGN KEY (competition_id) REFERENCES competitions(id) ON DELETE CASCADE
+            )
+        ');
+
+        // Levélsor: egy sor egy címzettnek szóló egy levél. A dedupe_key
+        // egyedi kulcsa akadályozza meg a kétszeres előjegyzést; az értesítés
+        // törlésekor a hozzá tartozó levelek is törlődnek.
+        $this->db->exec('
+            CREATE TABLE IF NOT EXISTS mail_queue (
+                id TEXT PRIMARY KEY,
+                notification_id TEXT DEFAULT NULL,
+                dedupe_key TEXT NOT NULL UNIQUE,
+                recipient TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                html TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT \'pending\',
+                last_error TEXT DEFAULT NULL,
+                locked_at TEXT DEFAULT NULL,
+                sent_at TEXT DEFAULT NULL,
+                created_at TEXT DEFAULT (datetime(\'now\')),
+                FOREIGN KEY (notification_id) REFERENCES competition_notifications(id) ON DELETE CASCADE
             )
         ');
     }

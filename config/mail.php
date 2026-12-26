@@ -46,4 +46,10 @@ return [
     'from_name' => $value('MAIL_FROM_NAME', 'Okányi Biliárd Klub'),
     // A 'log' átvitel ide írja a leveleket
     'log_path' => dirname(__DIR__) . '/storage/logs/mail.log',
+    // A levélsor feldolgozója (tools/process-mail-queue.php) egy futás alatt
+    // legfeljebb ennyi levelet küld ki, legfeljebb ennyi másodperc alatt.
+    // Hiányzó vagy hibás értéknél a MailQueueRunner az alapértelmezést
+    // (30 levél, 45 másodperc) használja.
+    'queue_batch' => (int) ($value('MAIL_QUEUE_BATCH', '30') ?: '30'),
+    'queue_time_budget' => (int) ($value('MAIL_QUEUE_TIME_BUDGET', '45') ?: '45'),
 ];

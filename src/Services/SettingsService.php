@@ -25,6 +25,12 @@ class SettingsService
     /** A ranglista modul kapcsolója */
     public const RANKING_ENABLED = 'ranking_enabled';
 
+    /** A támogatók modul kapcsolója */
+    public const SUPPORTERS_ENABLED = 'supporters_enabled';
+
+    /** A hóesés effekt kapcsolója */
+    public const SNOW_ENABLED = 'snow_enabled';
+
     /**
      * A közvetítés menüpont felirata.
      *
@@ -50,6 +56,8 @@ class SettingsService
     private const DEFAULTS = [
         self::FORUM_ENABLED => '0',
         self::RANKING_ENABLED => '1',
+        self::SUPPORTERS_ENABLED => '1',
+        self::SNOW_ENABLED => '0',
         self::BROADCAST_LABEL => 'Közvetítés',
     ];
 
@@ -110,6 +118,22 @@ class SettingsService
     public function isRankingEnabled(): bool
     {
         return $this->isEnabled(self::RANKING_ENABLED);
+    }
+
+    /**
+     * Aktív-e a támogatók modul.
+     */
+    public function isSupportersEnabled(): bool
+    {
+        return $this->isEnabled(self::SUPPORTERS_ENABLED);
+    }
+
+    /**
+     * Aktív-e a hóesés effekt a nyilvános oldalon.
+     */
+    public function isSnowEnabled(): bool
+    {
+        return $this->isEnabled(self::SNOW_ENABLED);
     }
 
     /**

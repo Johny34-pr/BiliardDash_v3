@@ -41,19 +41,14 @@ class RankingService
      *   rows:         játékosonként egy sor, a versenyenkénti pontokkal
      *                 (verseny azonosító => pont) és az összeggel
      *
-     * A rendezést a HELYEZÉS vezeti, nem a pontszám. Aki hátrébb végzett, a
-     * nagyobb pontszámával sem kerül előre - a helyezés az eredmény, a pont
-     * csak a belőle származtatott, a szervező által felülírható érték.
+     * A rendezést az összpontszám vezeti. Azonos összegnél a helyezési
+     * értékek döntenek, a jobb helyezések kerülnek előre.
      *
      * A helyezés VERSENYENKÉNT értelmezett, egy játékosnak szezononként több
      * is van, ezért a szezon rendezéséhez az ÁTLAGOS helyezés szolgál. Miért
      * az átlag és nem az összeg: az összeg azt jutalmazná, aki kevesebb
      * versenyen indult, hiszen kevesebb helyezés adódna össze nála.
      *
-     * A teljes sorrend: átlagos helyezés növekvően, majd összpontszám
-     * csökkenően, majd a pontot szerzett versenyek száma, végül a név
-     * betűrendje - így a holtverseny sem ad futásonként változó sorrendet.
-     * Akinek egyetlen helyezése sincs, a helyezettek mögé kerül.
      *
      * @return array{competitions:array<array{id:string, name:string, date:string}>, rows:array<array{player_name:string, user_id:?string, points:array<string,int>, places:array<string,?int>, total:int, played:int, best_place:?int, place_average:?float, position:int}>}
      */
@@ -95,6 +90,7 @@ class RankingService
                     'place_sum' => 0,
                     'place_count' => 0,
                     'place_average' => null,
+                    'placement_values' => [],
                 ];
             }
 
@@ -115,6 +111,7 @@ class RankingService
                 if ($players[$name]['best_place'] === null || $place < $players[$name]['best_place']) {
                     $players[$name]['best_place'] = $place;
                 }
+                $players[$name]['placement_values'][] = $place;
             }
 
             // Ha bármelyik bejegyzésnél van fiók, azt megtartjuk
@@ -123,70 +120,39 @@ class RankingService
             }
         }
 
-        // Az átlagos helyezés a rendezés kulcsa, ezért itt áll elő, egyszer
         foreach ($players as $name => $player) {
             $players[$name]['place_average'] = $player['place_count'] > 0
                 ? $player['place_sum'] / $player['place_count']
                 : null;
+            sort($players[$name]['placement_values'], SORT_NUMERIC);
         }
 
         $rows = array_values($players);
 
-        /*
-         * A szezon sorrendje. Szándékosan nem a tömb-összehasonlító
-         * rövidítéssel, mert a kulcsok iránya váltakozik (a helyezés
-         * növekvő, a pont csökkenő), és az egy soros alakban ez könnyen
-         * elromlik.
-         */
         usort($rows, static function (array $a, array $b): int {
-            // 1. A HELYEZÉS az elsődleges: kisebb átlag előrébb. A több pont
-            //    ezen NEM változtat - egy hátrébb végzett játékos a nagyobb
-            //    pontszámával sem kerül előre.
-            //    Akinek egyetlen helyezése sincs, a helyezettek MÖGÉ kerül.
-            $placeA = $a['place_average'] ?? INF;
-            $placeB = $b['place_average'] ?? INF;
-
-            if ($placeA !== $placeB) {
-                return $placeA <=> $placeB;
-            }
-
-            // 2. Azonos helyezés-átlagnál több pont előrébb
             if ($a['total'] !== $b['total']) {
                 return $b['total'] <=> $a['total'];
             }
 
-            // 3. Több versenyen szerzett pont előrébb
-            if ($a['played'] !== $b['played']) {
-                return $b['played'] <=> $a['played'];
+            $placementsA = $a['placement_values'];
+            $placementsB = $b['placement_values'];
+            $length = min(count($placementsA), count($placementsB));
+
+            for ($i = 0; $i < $length; $i++) {
+                if ($placementsA[$i] !== $placementsB[$i]) {
+                    return $placementsA[$i] <=> $placementsB[$i];
+                }
             }
 
-            // 4. Végül betűrend, hogy a sorrend futásonként ne változzon
+            if (count($placementsA) !== count($placementsB)) {
+                return count($placementsB) <=> count($placementsA);
+            }
+
             return $a['player_name'] <=> $b['player_name'];
         });
 
-        /*
-         * Helyezés a táblázatban. Holtversenyt CSAK akkor jelölünk, ha a
-         * rendezés szerint is egyenlők: azonos helyezés-átlag ÉS azonos
-         * összpontszám. Ha bármelyik megkülönböztette őket, külön helyet
-         * kapnak - különben a táblázat két egymást követő sort ugyanazzal a
-         * számmal jelölne, miközben a sorrendjük szándékos.
-         *
-         * A holtverseny után a következő helyezés annyival ugrik, ahányan
-         * előtte állnak.
-         */
-        $position = 0;
-        $previousKey = null;
-
         foreach ($rows as $index => $row) {
-            $key = ($row['place_average'] === null ? 'nincs' : (string) $row['place_average'])
-                . ':' . $row['total'];
-
-            if ($previousKey === null || $key !== $previousKey) {
-                $position = $index + 1;
-                $previousKey = $key;
-            }
-
-            $rows[$index]['position'] = $position;
+            $rows[$index]['position'] = $index + 1;
         }
 
         return [

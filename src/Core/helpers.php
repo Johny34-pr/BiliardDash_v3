@@ -222,6 +222,28 @@ function rankingEnabled(): bool
 }
 
 /**
+ * Aktív-e a támogatók modul.
+ *
+ * Alapértelmezetten igen. Kikapcsolva a menüpont eltűnik, és a támogatók
+ * oldalának útvonalai sem kerülnek regisztrálásra (404).
+ */
+function supportersEnabled(): bool
+{
+    return (siteSettings()[\App\Services\SettingsService::SUPPORTERS_ENABLED] ?? '1') === '1';
+}
+
+/**
+ * Aktív-e a hóesés effekt a nyilvános weboldalon.
+ *
+ * Alapértelmezetten kikapcsolt: a téli időszakban a szervező a Beállítások
+ * felületen kapcsolhatja be.
+ */
+function snowEnabled(): bool
+{
+    return (siteSettings()[\App\Services\SettingsService::SNOW_ENABLED] ?? '0') === '1';
+}
+
+/**
  * A közvetítés menüpont adatai, vagy null ha nincs mit mutatni.
  *
  * A menüpont a közvetítések LISTÁJÁRA visz, nem közvetlenül a külső adásra.

@@ -136,6 +136,17 @@ class AuthService
     }
 
     /**
+     * Szervezői felhasználólista kereséssel és rendezéssel.
+     */
+    public function getUsersForAdmin(
+        string $search = '',
+        string $sort = 'created_at',
+        string $direction = 'desc'
+    ): array {
+        return $this->userModel->findAllForAdmin($search, $sort, $direction);
+    }
+
+    /**
      * Fiók adatainak módosítása szervezői jogkörben.
      *
      * @return array{id:string, name:string, email:string, phone:string, city:string, created_at:string}

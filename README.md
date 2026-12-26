@@ -130,6 +130,13 @@ nyilvántartásba a korábbi migrációkat, hogy ne próbálja újra alkalmazni 
 | `012` | Az adatkezelési tájékoztató önkiszolgáló fióktörlésről szóló szakasza |
 | `013` | Verseny jegyzőkönyve (`competitions.protocol_*`) |
 | `014` | Közvetítések (`broadcasts`); a `broadcast_url` beállítás értéke átkerül a táblába |
+| `016` | Levélsor (`mail_queue`); a `competition_notifications` új oszlopai: `status`, `queued_count`, `last_error` |
+
+**Frissítés a `016` migrációra.** Meglévő telepítésen a `php tools/migrate.php`
+futtatása után a korábbi értesítések `sent` állapotot kapnak, tehát nem
+indulnak újra. Ettől kezdve a levelek a levélsoron át mennek ki, ezért a
+migrációval együtt be kell állítani a percenkénti időzített feladatot is
+(lásd a 6. pontot lent).
 
 XAMPP alatt Windows-on a PHP a `C:\xampp\php\php.exe`, a MySQL kliens a
 `C:\xampp\mysql\bin\mysql.exe` útvonalon található. Alternatívaként a
@@ -226,6 +233,11 @@ A feltöltési könyvtárnak írhatónak kell lennie a webszerver felhasználój
 chmod -R 755 public/uploads
 ```
 
+A `storage/` könyvtárnak a cron feladatot futtató felhasználó számára is
+írhatónak kell lennie: a levélsor feldolgozója itt tartja a zárfájlt
+(`storage/locks/mail-queue.lock`), a `log` átvitel pedig a `storage/logs/mail.log`
+fájlt.
+
 ### 5. Webszerver konfiguráció
 
 Az alkalmazás web rootja a `public/` könyvtár. Két beállítási mód létezik.
@@ -256,33 +268,81 @@ LoadModule rewrite_module modules/mod_rewrite.so
 
 Az alkalmazás ezután a `http://localhost/` címen érhető el.
 
-### 6. Időzített feladat az értesítésekhez (nem kötelező)
+### 6. Időzített feladat a levélküldéshez (kötelező)
 
-A nevezés megnyílása **időpont, nem művelet**: nincs kérés, amihez a körlevél
-kiküldését hozzá lehetne kötni. Ezért két helyről fut:
+A versenyértesítőket (körleveleket) és a nevezési visszaigazolást a webkérés
+**nem küldi ki, csak előjegyzi** a `mail_queue` táblába. Így a szervező
+mentése és a nevezés azonnal visszatér, akárhány tagnak megy levél. A
+kiküldést a `tools/process-mail-queue.php` végzi, amelyet **percenként**
+kell futtatni:
 
 ```bash
-php tools/send-notifications.php --check    # mi esedékes, kiküldés nélkül
-php tools/send-notifications.php            # az esedékes körlevelek kiküldése
+php tools/process-mail-queue.php             # egy futás: előjegyzés + egy adag kiküldése
+php tools/process-mail-queue.php --verbose   # összegzés üres futásnál is
 ```
 
-Az eszközt érdemes napi gyakorisággal időzíteni. Linuxon crontabbal:
+Egy futás két dolgot tesz: előjegyzi az esedékes nevezésindítási
+értesítéseket, majd kiküld egy adagot a levélsorból.
+
+**Osztott tárhelyen (cPanel) a kezelőfelület Cron menüjében** vedd fel ezt a
+bejegyzést, a `<fiók>` helyére a tárhely felhasználónevét írva:
 
 ```cron
-0 8 * * * /usr/bin/php /var/www/okanyibiliard/tools/send-notifications.php >> /var/log/okanyi-notifications.log 2>&1
+* * * * * /usr/bin/php /home/<fiók>/okanyibiliard/tools/process-mail-queue.php >> /home/<fiók>/logs/mail-queue.log 2>&1
 ```
 
-Windowson a Feladatütemezőben, `C:\xampp\php\php.exe` programmal és
-`C:\xampp\htdocs\tools\send-notifications.php` argumentummal.
+A PHP elérési útja szolgáltatónként eltérhet (például
+`/usr/local/bin/php` vagy `/opt/cpanel/ea-php82/root/usr/bin/php`); a
+tárhely súgója vagy a `which php` parancs megmondja. Cronból az üres futás
+nem ír a naplóba, így az nem nő percenként egy sorral.
 
-Időzítés **nélkül sem marad ki** a kiküldés: az esedékes körleveleket a
-szervezői áttekintő (`/admin`) betöltése is elindítja, tehát legkésőbb akkor
-kimennek, amikor a szervező belép. Az időzítés csak azt javítja, hogy a levél
-közelebb essen a tényleges nyitási időponthoz.
+Windowson a Feladatütemezőben, percenkénti ismétléssel, `C:\xampp\php\php.exe`
+programmal és `C:\xampp\htdocs\tools\process-mail-queue.php` argumentummal.
+
+**Cron nélkül a levelek nem mennek ki.** Előjegyezve maradnak a levélsorban,
+és a versenyek listája (`/admin/versenyek`) figyelmeztet, ha a legrégebbi
+várakozó levél 10 percnél régebben vár. A szervezői áttekintő (`/admin`)
+betöltése az esedékes nevezésindítási értesítéseket csak előjegyzi, levelet
+**nem küld**.
+
+**Az adag mérete.** Két `.env` beállítás korlátozza egy futás munkáját:
+
+| Változó | Alapértelmezés | Jelentés |
+| --- | --- | --- |
+| `MAIL_QUEUE_BATCH` | `30` | egy futás legfeljebb ennyi levelet küld ki |
+| `MAIL_QUEUE_TIME_BUDGET` | `45` | egy futás legfeljebb ennyi másodpercig küld |
+
+Az időkeret maradjon a PHP CLI és a tárhely futási korlátja alatt, és ne
+haladja meg a 60 másodpercet, mert a cron percenként indít új futást. Az
+adagméret és az egy levélre jutó küldési idő szorzata férjen bele az
+időkeretbe: ha egy SMTP küldés 1 másodperc, 30 levél kényelmesen belefér
+45 másodpercbe. Amit egy futás nem ért el, az a következő percben megy ki.
+Hiányzó vagy hibás értéknél az alapértelmezés érvényes.
+
+Két futás nem fedi egymást: a feldolgozó nem blokkoló zárat kér a
+`storage/locks/mail-queue.lock` fájlon, és ha az előző futás még tart, azonnal
+kilép.
+
+**Egy levél legfeljebb egyszer megy ki.** Ha a feldolgozó küldés közben
+megszakad (időtúllépés, a tárhely leállítja a folyamatot), az érintett levelet
+nem küldi újra, mert nem tudható, hogy kiment-e. A következő futás 10 perc
+után sikertelennek jelöli „A küldés kimenetele ismeretlen (a feldolgozó
+megszakadt)” okkal, és így jelenik meg a versenyek listáján.
+
+**A régi `send-notifications.php` bejegyzés továbbra is működik.**
+Küldési módban ugyanazt teszi, mint a `process-mail-queue.php` egy futása,
+de napi egyszeri futtatással naponta csak egy adag menne ki. Ezért a régi
+bejegyzést cseréld le a fenti percenkéntire:
+
+```bash
+php tools/send-notifications.php --check    # mi esedékes, küldés nélkül
+php tools/send-notifications.php            # előjegyzés + egy adag kiküldése
+```
 
 A kétszeres kiküldést a `competition_notifications` tábla
-`UNIQUE (competition_id, kind)` megkötése akadályozza meg, nem alkalmazásbeli
-ellenőrzés — így két párhuzamos futás sem tud ugyanarról két levelet küldeni.
+`UNIQUE (competition_id, kind)` megkötése és a `mail_queue.dedupe_key` egyedi
+kulcsa akadályozza meg, nem alkalmazásbeli ellenőrzés — így két párhuzamos
+futás sem tud ugyanarról két levelet küldeni.
 
 ## URL átírás (.htaccess)
 
@@ -464,9 +524,10 @@ mert a mentett hivatkozáson keresztül sem érhető el a tartalom.
 │                                 AppException, helpers
 ├── config/                     → database.php, app.php, mail.php, routes.php,
 │                                 contact.php
-├── database/migrations/        → 001 … 011 (sorszámozott SQL)
+├── database/migrations/        → 001 … 016 (sorszámozott SQL)
 ├── tools/                      → migrate.php, build-css.php,
 │                                 generate-icons.php, backfill-images.php,
+│                                 process-mail-queue.php,
 │                                 send-notifications.php, css/
 └── tests/{Unit,Properties,Integration}/
 ```
@@ -481,7 +542,8 @@ Mind CLI szkript, a projekt gyökeréből futtatva. Egyik sem igényel Node-ot.
 | `tools/build-css.php` | a stíluslap előállítása a nézetekből | igen |
 | `tools/generate-icons.php` | ikonok és megosztási kép a `logo.png`-ből | nem |
 | `tools/backfill-images.php` | közepes képméret pótlása a régi képekhez | igen |
-| `tools/send-notifications.php` | az esedékes körlevelek kiküldése | igen |
+| `tools/process-mail-queue.php` | a levélsor kiküldése adagokban (percenkénti cron) | nem, `--verbose` |
+| `tools/send-notifications.php` | az esedékes körlevelek előjegyzése és egy adag kiküldése (régi cron bejegyzésekhez) | igen |
 | `tools/mail-check.php` | a levélküldés beállításának ellenőrzése | alapból nem küld |
 
 A `--check` mód mindenhol ugyanazt jelenti: felméri és kiírja, mi lenne a
@@ -692,7 +754,13 @@ A rendszer két alkalommal küld körlevelet minden regisztrált tagnak:
 | Fajta | Mikor | Indítás |
 | --- | --- | --- |
 | `announced` | új versenykiírás | a létrehozó űrlap jelölőmezője (alapból bejelölve), vagy a lista „Értesítés" gombja |
-| `registration_open` | a nevezés megnyílt | időzített feladat, vagy a szervezői áttekintő betöltése |
+| `registration_open` | a nevezés megnyílt | a percenkénti időzített feladat, vagy a szervezői áttekintő betöltése (csak előjegyzés) |
+
+**A körlevél a levélsoron át megy ki.** Az indítás (űrlap, „Értesítés” gomb,
+áttekintő) csak előjegyzi a leveleket a `mail_queue` táblába, a kiküldést a
+percenként futó `tools/process-mail-queue.php` végzi (lásd a Telepítés
+6. pontját). A nevezési visszaigazolás ugyanígy, előjegyezve megy ki. A
+jelszó-visszaállító levél ezzel szemben azonnal, a kérésben megy ki.
 
 **A kétszeres kiküldés ellen adatbázis szintű védelem van**, nem alkalmazásbeli
 ellenőrzés: a `competition_notifications` táblán `UNIQUE (competition_id, kind)`,
@@ -701,12 +769,14 @@ szúrni a sort, az küld; aki ütközik, az kihagyja. Egy „már kiment?" típu
 alkalmazásbeli ellenőrzés két párhuzamos kérésnél elbukna.
 
 **Minden címzett külön levelet kap**, hogy senki ne lássa a többiek e-mail
-címét, és egy hibás cím ne szakítsa meg a sort. A sikertelen címek a PHP
-hibanaplóba kerülnek, a kiküldés eredménye (`recipient_count`, `failed_count`)
-pedig a naplótáblába.
+címét, és egy hibás cím ne szakítsa meg a sort. A sikertelen címek hibaoka a
+`mail_queue.last_error` oszlopba kerül. Amikor egy értesítés minden levele
+végállapotba ért, a feldolgozó lezárja: a kiküldés eredménye
+(`recipient_count`, `failed_count`) a naplótáblába kerül, az állapot pedig
+`sent`, ha legalább egy levél kiment, különben `failed` a hiba okával.
 
-A versenyek listája oszlopban mutatja, melyik körlevél ment már ki, és melyik
-indítható még.
+A versenyek listája értesítésenként mutatja az állapotot: „előjegyezve (x/N)”,
+„kiküldve (N, k sikertelen)” vagy „sikertelen” az okkal és újraküldés gombbal.
 
 ## Közvetítések
 
@@ -1004,10 +1074,23 @@ fájlba kerülnek, és a nevezéstől a körlevélig minden végigjárható.
 A `php tools/send-notifications.php --check` megmutatja, mennyi címzett van és
 mi esedékes — küldés nélkül, tehát biztonságosan futtatható.
 
-> **Egy sikertelen körlevél újraküldhető.** Ha egyetlen levél sem ment ki, a
-> rendszer felszabadítja a `competition_notifications` foglalást, ezért a
-> beállítás javítása után ugyanaz az értesítés újra elindítható. Részleges
-> sikernél viszont megmarad a naplósor — akik megkapták, azoknak egy második
+**A versenyek listája szerint a körlevél tartósan „előjegyezve” áll**, vagy
+figyelmeztet, hogy a levelek 10 percnél régebben várnak: nem fut a percenkénti
+időzített feladat. Állítsd be a cron bejegyzést (Telepítés, 6. pont), és
+ellenőrizd kézzel: `php tools/process-mail-queue.php --verbose`. Ha a cron
+fut, de a levelek mégis várnak, nézd meg a `mail-queue.log` naplót, és hogy a
+`storage/locks/` könyvtár írható-e.
+
+**„A küldés kimenetele ismeretlen”** okkal sikertelen levél: a feldolgozó
+küldés közben megszakadt, jellemzően mert a `MAIL_QUEUE_TIME_BUDGET` vagy az
+adagméret túl nagy a tárhely futási korlátjához. Csökkentsd az értékeket. Az
+ilyen levelet a rendszer szándékosan nem küldi újra, mert lehet, hogy
+kiment.
+
+> **Egy sikertelen körlevél újraküldhető.** Ha egyetlen levél sem ment ki, az
+> értesítés `failed` állapotba kerül, és a versenyek listáján az újraküldés
+> gombbal a beállítás javítása után újra előjegyezhető. Részleges sikernél
+> viszont az értesítés `sent` marad — akik megkapták, azoknak egy második
 > futás kétszer küldené el.
 
 **A galéria borítóképei lágyak**

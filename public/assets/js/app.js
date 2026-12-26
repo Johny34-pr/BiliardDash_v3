@@ -69,6 +69,12 @@ document.addEventListener('DOMContentLoaded', function() {
     // === Cikk megosztása ===
     initShare();
 
+    // === Hóesés effekt (ha a szervező bekapcsolta) ===
+    initSnowEffect();
+
+    // === Támogatók admin űrlap: céges mezők megjelenítése/elrejtése ===
+    initSupporterTypeToggles();
+
     // === Kliens-oldali form validáció bekötése ===
     // Csak a data-validate attribútummal ellátott formokra
     document.querySelectorAll('form[data-validate]').forEach(function(form) {
@@ -506,5 +512,261 @@ function initShare() {
                 ? 'A hivatkozás a vágólapra került.'
                 : 'A másolás nem sikerült, jelöld ki a címsort.'
         );
+    });
+}
+
+/**
+ * Hóesés effekt a nyilvános weboldalon.
+ *
+ * Csak akkor indul el, ha a szervező a Beállítások felületen bekapcsolta,
+ * és a szerver kirajzolta a [data-snow] vásznat. Kikapcsolt állapotban
+ * a DOM-ban sincs jelen az elem, így a függvény azonnal kilép.
+ *
+ * Felépítés:
+ *   - Kétféle hópehely: apró, lágy hópihék (mélységélesség) és lassan
+ *     forgó, hatágú hókristályok.
+ *   - Finom sötétzöld/jeges árnyék a fehér pelyhek körül, hogy a világos
+ *     (homokszínű és fehér kártya) háttéren éppúgy jól látszódjanak,
+ *     mint a sötétzöld fejlécen és láblécen.
+ *   - Háttérbe tett böngészőfülön (document.hidden) az animáció megáll,
+ *     és csökkentett mozgásigény (prefers-reduced-motion) esetén el sem indul.
+ */
+function initSnowEffect() {
+    var canvas = document.querySelector('canvas[data-snow]');
+
+    if (!canvas || !canvas.getContext) {
+        return;
+    }
+
+    var motionQuery = window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+
+    if (motionQuery && motionQuery.matches) {
+        return;
+    }
+
+    var ctx = canvas.getContext('2d');
+    if (!ctx) {
+        return;
+    }
+
+    var width = 0;
+    var height = 0;
+    var dpr = 1;
+    var flakes = [];
+    var animationId = null;
+    var lastTime = 0;
+
+    function targetFlakeCount(w) {
+        if (w < 640) {
+            return 36;
+        }
+        if (w < 1024) {
+            return 56;
+        }
+        return 80;
+    }
+
+    function createFlake(randomY) {
+        var isCrystal = Math.random() < 0.24;
+        var radius = isCrystal
+            ? 4.2 + Math.random() * 3.2
+            : 1.8 + Math.random() * 2.8;
+
+        return {
+            x: Math.random() * width,
+            y: randomY ? Math.random() * height : -radius * 2 - Math.random() * 40,
+            radius: radius,
+            isCrystal: isCrystal,
+            speedY: (isCrystal ? 26 : 32) + Math.random() * 42,
+            swayAmp: 12 + Math.random() * 26,
+            swaySpeed: 0.6 + Math.random() * 1.1,
+            swayPhase: Math.random() * Math.PI * 2,
+            driftX: (Math.random() - 0.5) * 14,
+            opacity: 0.72 + Math.random() * 0.26,
+            angle: Math.random() * Math.PI * 2,
+            spin: (Math.random() - 0.5) * 0.9
+        };
+    }
+
+    function resize() {
+        width = window.innerWidth || document.documentElement.clientWidth || 1024;
+        height = window.innerHeight || document.documentElement.clientHeight || 768;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var desired = targetFlakeCount(width);
+        while (flakes.length < desired) {
+            flakes.push(createFlake(true));
+        }
+        if (flakes.length > desired) {
+            flakes.length = desired;
+        }
+    }
+
+    function drawCrystal(flake) {
+        var r = flake.radius;
+        ctx.save();
+        ctx.translate(flake.x, flake.y);
+        ctx.rotate(flake.angle);
+
+        ctx.beginPath();
+        for (var i = 0; i < 6; i++) {
+            var a = (i * Math.PI) / 3;
+            var cos = Math.cos(a);
+            var sin = Math.sin(a);
+
+            // Főág a középponttól kifelé
+            ctx.moveTo(0, 0);
+            ctx.lineTo(cos * r, sin * r);
+
+            // Két apró oldalág a főág felső harmadánál
+            var bx = cos * (r * 0.58);
+            var by = sin * (r * 0.58);
+            var branchLen = r * 0.34;
+            var leftA = a - Math.PI / 4;
+            var rightA = a + Math.PI / 4;
+
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + Math.cos(leftA) * branchLen, by + Math.sin(leftA) * branchLen);
+
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + Math.cos(rightA) * branchLen, by + Math.sin(rightA) * branchLen);
+        }
+
+        // Enyhe sötétzöld-palaszürke kontúr alul, hogy fehér kártyákon is kirajzolódjon
+        ctx.strokeStyle = 'rgba(12, 47, 34, ' + (flake.opacity * 0.28).toFixed(3) + ')';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Tiszta fehér kristály mag
+        ctx.strokeStyle = 'rgba(255, 255, 255, ' + flake.opacity.toFixed(3) + ')';
+        ctx.lineWidth = 1.35;
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawDot(flake) {
+        ctx.beginPath();
+        ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + flake.opacity.toFixed(3) + ')';
+        ctx.fill();
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = 'rgba(12, 47, 34, ' + (flake.opacity * 0.22).toFixed(3) + ')';
+        ctx.stroke();
+    }
+
+    function step(timestamp) {
+        if (document.hidden) {
+            animationId = null;
+            return;
+        }
+
+        if (!lastTime) {
+            lastTime = timestamp;
+        }
+
+        var dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+        lastTime = timestamp;
+
+        ctx.clearRect(0, 0, width, height);
+
+        // Lágy árnyék, hogy világos és sötét háttér előtt egyaránt elváljon
+        ctx.shadowColor = 'rgba(12, 47, 34, 0.32)';
+        ctx.shadowBlur = 4;
+
+        for (var i = 0; i < flakes.length; i++) {
+            var f = flakes[i];
+
+            f.swayPhase += f.swaySpeed * dt;
+            f.y += f.speedY * dt;
+            f.x += (Math.sin(f.swayPhase) * f.swayAmp + f.driftX) * dt;
+            f.angle += f.spin * dt;
+
+            if (f.y - f.radius > height + 10) {
+                flakes[i] = createFlake(false);
+                continue;
+            }
+
+            if (f.x < -20) {
+                f.x = width + 15;
+            } else if (f.x > width + 20) {
+                f.x = -15;
+            }
+
+            if (f.isCrystal) {
+                drawCrystal(f);
+            } else {
+                drawDot(f);
+            }
+        }
+
+        animationId = window.requestAnimationFrame(step);
+    }
+
+    function start() {
+        if (!animationId && !document.hidden) {
+            lastTime = 0;
+            animationId = window.requestAnimationFrame(step);
+        }
+    }
+
+    function stop() {
+        if (animationId) {
+            window.cancelAnimationFrame(animationId);
+            animationId = null;
+        }
+    }
+
+    resize();
+    start();
+
+    window.addEventListener('resize', resize);
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+            stop();
+        } else {
+            start();
+        }
+    });
+}
+
+/**
+ * Támogatók admin űrlap: a céges kiegészítő mezők (weboldal, logó) csak
+ * akkor jelennek meg, amikor a típus "Cég" (company). Magánszemély esetén
+ * elrejtődnek, hogy az űrlap áttekinthető maradjon.
+ */
+function initSupporterTypeToggles() {
+    document.querySelectorAll('.js-supporter-type').forEach(function (select) {
+        var form = select.closest('form');
+        if (!form) {
+            return;
+        }
+
+        var companyBox = form.querySelector('.js-company-fields');
+        var nameInput = form.querySelector('.js-supporter-name');
+
+        function sync() {
+            var isCompany = select.value === 'company';
+            if (companyBox) {
+                companyBox.classList.toggle('hidden', !isCompany);
+            }
+            if (nameInput) {
+                nameInput.setAttribute(
+                    'placeholder',
+                    isCompany ? 'pl. Példa Építő Kft.' : 'pl. Kovács János'
+                );
+            }
+        }
+
+        select.addEventListener('change', sync);
+        sync();
     });
 }

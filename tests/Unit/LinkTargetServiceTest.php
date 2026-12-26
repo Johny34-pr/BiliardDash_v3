@@ -30,6 +30,8 @@ class LinkTargetServiceTest extends TestCase
 
         $mockEmail = Mockery::mock(EmailService::class);
         $mockEmail->shouldReceive('sendRegistrationConfirmation')->andReturn(true);
+        $mockEmail->shouldReceive('buildRegistrationConfirmation')
+            ->andReturn(['subject' => 'Nevezés visszaigazolás', 'html' => '<p>Nevezés rögzítve.</p>']);
 
         $this->service = new LinkTargetService(
             new NewsService($this->db),

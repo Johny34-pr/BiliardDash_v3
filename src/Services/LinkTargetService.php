@@ -52,6 +52,10 @@ class LinkTargetService
             ['title' => 'Adatkezelési tájékoztató', 'value' => '/adatkezeles'],
         ];
 
+        if (supportersEnabled()) {
+            $list[] = ['title' => 'Támogatók', 'value' => '/tamogatok'];
+        }
+
         $groups = [
             'Versenyek' => $this->competitionLinks(),
             'Hírek' => $this->newsLinks(),

@@ -31,6 +31,9 @@ if (rankingEnabled()) {
 $adminNav[] = ['url' => '/admin/kozvetitesek', 'label' => 'Közvetítések', 'exact' => false];
 $adminNav[] = ['url' => '/admin/szezonok',     'label' => 'Szezonok',     'exact' => false];
 $adminNav[] = ['url' => '/admin/oldalak',      'label' => 'Oldalak',      'exact' => false];
+if (supportersEnabled()) {
+    $adminNav[] = ['url' => '/admin/tamogatok', 'label' => 'Támogatók', 'exact' => false];
+}
 $adminNav[] = ['url' => '/admin/felhasznalok', 'label' => 'Felhasználók', 'exact' => false];
 
 // A fórum moderálása csak aktív modul esetén jelenik meg

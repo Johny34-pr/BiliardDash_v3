@@ -15,7 +15,7 @@
  * @var string|null $seasonName   A szezon neve, vagy null
  * @var array      $competitions  Oszlopok: [['id','name','date'], ...]
  * @var array      $rows          Sorok: játékosonként helyezések, pontok,
- *                                átlagos helyezés, összeg, szezonbeli hely
+ *                                helyezések, összeg, szezonbeli hely
  * @var bool       $isArchived    Archivált szezont látunk-e
  * @var int        $archivedCount Hány archivált szezon van
  */
@@ -125,15 +125,14 @@ $medalClass = static function (int $position): string {
                             </th>
                         <?php endforeach; ?>
                         <!--
-                            A rendezés kulcsa. Azért látszik, mert a sorrend
-                            ellentmondhat az összpontszámnak: enélkül a
-                            látogató hibásnak hinné a táblázatot.
+                            Az összpontszám szerinti rendezés és a helyezési
+                            értékek szerinti holtverseny-feloldás.
                         -->
-                        <th scope="col" class="text-center">
+                        <!-- <th scope="col" class="text-center">
                             <span class="block whitespace-nowrap" title="Átlagos helyezés - ez adja a sorrendet">
                                 Átl. hely.
                             </span>
-                        </th>
+                        </th> -->
                         <th scope="col" class="text-center">Összesen</th>
                     </tr>
                 </thead>
@@ -159,20 +158,21 @@ $medalClass = static function (int $position): string {
                                         <span class="text-sand-300" aria-label="nem indult">&ndash;</span>
                                     <?php else: ?>
                                         <!--
-                                            A HELYEZÉS a kiemelt érték, mert a
-                                            sorrendet az adja; a pontszám
-                                            másodlagos információ.
+                                            A helyezés a pontszám holtversenyének
+                                            feloldásához látható.
                                         -->
-                                        <?php if ($place !== null): ?>
-                                            <span class="block font-semibold text-sand-900"><?= (int) $place ?>.</span>
-                                        <?php else: ?>
-                                            <span class="block text-sand-400" title="nincs megadva helyezés">&ndash;</span>
-                                        <?php endif; ?>
-                                        <span class="block text-xs text-sand-500"><?= (int) $points ?> pont</span>
+                                        <span class="inline-flex items-baseline justify-center gap-1">
+                                            <?php if ($place !== null): ?>
+                                                <span class="font-semibold text-sand-900"><?= (int) $place ?>.</span>
+                                            <?php else: ?>
+                                                <span class="text-sand-400" title="nincs megadva helyezés">&ndash;</span>
+                                            <?php endif; ?>
+                                            <span class="text-xs text-sand-500"><?= (int) $points ?> pont</span>
+                                        </span>
                                     <?php endif; ?>
                                 </td>
                             <?php endforeach; ?>
-                            <td class="text-center tabular-nums">
+                            <!-- <td class="text-center tabular-nums">
                                 <?php if ($row['place_average'] !== null): ?>
                                     <span class="font-semibold text-billiard-green-900">
                                         <?= rtrim(rtrim(number_format($row['place_average'], 2, ',', ''), '0'), ',') ?>
@@ -180,7 +180,7 @@ $medalClass = static function (int $position): string {
                                 <?php else: ?>
                                     <span class="text-sand-300" aria-label="nincs helyezése">&ndash;</span>
                                 <?php endif; ?>
-                            </td>
+                            </td> -->
                             <td class="text-center">
                                 <span class="badge badge-neutral tabular-nums font-bold">
                                     <?= (int) $row['total'] ?>
@@ -194,11 +194,9 @@ $medalClass = static function (int $position): string {
     </div>
 
     <p class="text-sm text-sand-500 mt-5 max-w-reading">
-        A sorrendet a <strong>helyezés</strong> adja, nem a pontszám: aki
-        hátrébb végzett, a nagyobb pontszámával sem kerül előre. Több verseny
-        esetén az átlagos helyezés dönt, ezért az is külön oszlopban látszik.
-        A versenyek alatt a helyezés a kiemelt szám, alatta a hozzá tartozó
-        pontszám.
+        A sorrendet az <strong>összpontszám</strong> adja. Azonos pontszámnál
+        a helyezési értékek döntenek: a jobb legjobb helyezésű játékos kerül
+        előre. A versenyek alatt a helyezés látszik a hozzá tartozó pontszámmal.
     </p>
 
     <p class="text-sm text-sand-500 mt-3 max-w-reading">

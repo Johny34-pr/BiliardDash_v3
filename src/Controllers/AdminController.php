@@ -23,6 +23,7 @@ use App\Services\RankingService;
 use App\Services\RememberMeService;
 use App\Services\SeasonService;
 use App\Services\SettingsService;
+use App\Services\SupporterService;
 use App\Services\TopicService;
 use App\Services\ValidationService;
 
@@ -43,6 +44,7 @@ class AdminController
     private NotificationService $notificationService;
     private RankingService $rankingService;
     private BroadcastService $broadcastService;
+    private SupporterService $supporterService;
 
     public function __construct()
     {
@@ -63,6 +65,7 @@ class AdminController
         $this->notificationService = new NotificationService($db, $this->emailService);
         $this->rankingService = new RankingService($db);
         $this->broadcastService = new BroadcastService($db);
+        $this->supporterService = new SupporterService($db);
     }
 
     // =========================================================================
@@ -78,6 +81,8 @@ class AdminController
 
         $forumEnabled = $this->settingsService->isForumEnabled();
         $rankingEnabled = $this->settingsService->isRankingEnabled();
+        $supportersEnabled = $this->settingsService->isSupportersEnabled();
+        $snowEnabled = $this->settingsService->isSnowEnabled();
         $broadcastLabel = (string) $this->settingsService->get(SettingsService::BROADCAST_LABEL, '');
 
         // A közvetítések száma a beállítások oldalon is látszik: ebből derül
@@ -105,11 +110,17 @@ class AdminController
 
         $forumEnabled = isset($_POST['forum_enabled']);
         $rankingEnabled = isset($_POST['ranking_enabled']);
+        $supportersEnabled = isset($_POST['supporters_enabled']);
+        $snowEnabled = isset($_POST['snow_enabled']);
         $forumWasEnabled = $this->settingsService->isForumEnabled();
         $rankingWasEnabled = $this->settingsService->isRankingEnabled();
+        $supportersWasEnabled = $this->settingsService->isSupportersEnabled();
+        $snowWasEnabled = $this->settingsService->isSnowEnabled();
 
         $this->settingsService->setEnabled(SettingsService::FORUM_ENABLED, $forumEnabled);
         $this->settingsService->setEnabled(SettingsService::RANKING_ENABLED, $rankingEnabled);
+        $this->settingsService->setEnabled(SettingsService::SUPPORTERS_ENABLED, $supportersEnabled);
+        $this->settingsService->setEnabled(SettingsService::SNOW_ENABLED, $snowEnabled);
 
         // A közvetítés menüpontjának felirata. A menüpont CÉLJA már nem
         // beállítás: a közvetítések saját felületen, versenyenként kezelhetők
@@ -133,6 +144,18 @@ class AdminController
             $changes[] = $rankingEnabled
                 ? 'A ranglista bekapcsolva.'
                 : 'A ranglista kikapcsolva, a pontszámok megmaradtak.';
+        }
+
+        if ($supportersEnabled !== $supportersWasEnabled) {
+            $changes[] = $supportersEnabled
+                ? 'A támogatók oldal bekapcsolva.'
+                : 'A támogatók oldal kikapcsolva, a felvitt támogatók megmaradtak.';
+        }
+
+        if ($snowEnabled !== $snowWasEnabled) {
+            $changes[] = $snowEnabled
+                ? 'A hóesés effekt bekapcsolva.'
+                : 'A hóesés effekt kikapcsolva.';
         }
 
         Session::flash('success', $changes === []
@@ -644,11 +667,12 @@ class AdminController
     /**
      * Admin dashboard - áttekintő oldal
      *
-     * Itt fut le az esedékes nevezésindítási értesítések kiküldése is. Erre
+     * Itt az esedékes nevezésindítási értesítések előjegyzése is lefut. Erre
      * azért van szükség, mert a nevezés megnyílása időpont, nem művelet:
-     * nincs kérés, amihez hozzá lehetne kötni a levelet. Az ütemezett
-     * futtatás (tools/send-notifications.php) a rendes út, de cron nélkül is
-     * kimegy a levél - legkésőbb akkor, amikor a szervező belép.
+     * nincs kérés, amihez hozzá lehetne kötni a levelet. A rendes út a
+     * percenkénti háttérfeldolgozó (tools/process-mail-queue.php), amely
+     * előjegyez és ki is küld. Az oldal csak előjegyez, levelet nem küld,
+     * ezért a betöltése gyors marad.
      */
     public function dashboard(): void
     {
@@ -667,20 +691,25 @@ class AdminController
             $competitionCount = 0;
         }
 
-        // A kiküldés hibája nem akadályozhatja meg az áttekintő megjelenítését
-        $sentNotices = [];
+        // Az előjegyzés hibája nem akadályozhatja meg az áttekintő megjelenítését
+        $queuedNotices = [];
 
         try {
-            $sentNotices = $this->notificationService->sendDueRegistrationOpenNotices();
+            $queuedNotices = $this->notificationService->enqueueDueRegistrationOpenNotices();
         } catch (\Throwable $e) {
             error_log('[AdminController] Esedékes értesítés hiba: ' . $e->getMessage());
         }
 
-        if ($sentNotices !== []) {
-            $names = array_column($sentNotices, 'competition');
+        if ($queuedNotices !== []) {
+            $items = array_map(
+                static fn (array $notice): string => $notice['competition']
+                    . ' (' . $notice['queued'] . ' tag)',
+                $queuedNotices
+            );
             Session::flash(
                 'success',
-                'Kiküldtük a nevezésindítási értesítést: ' . implode(', ', $names) . '.'
+                'Előjegyeztük a nevezésindítási értesítést: ' . implode(', ', $items) . '. '
+                . 'A levelek a háttérben, néhány percen belül mennek ki.'
             );
         }
 
@@ -854,7 +883,18 @@ class AdminController
     {
         $this->requireAdmin();
 
-        $users = $this->authService->getAllUsers();
+        $search = trim((string) ($_GET['kereses'] ?? ''));
+        $sort = (string) ($_GET['rendezes'] ?? 'created_at');
+        $direction = strtolower((string) ($_GET['irany'] ?? 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
+        $allowedSorts = ['name', 'email', 'phone', 'city', 'registrations', 'created_at'];
+
+        if (!in_array($sort, $allowedSorts, true)) {
+            $sort = 'created_at';
+        }
+
+        $users = $this->authService->getUsersForAdmin($search, $sort, $direction);
         // A visszaállított jelszó egyszer, kiemelten jelenik meg
         $newPassword = Session::getFlash('new_password') ?: null;
         $pageTitle = 'Felhasználók - Admin';
@@ -1543,11 +1583,17 @@ class AdminController
 
         $competitions = $this->competitionService->getAllCompetitions();
 
-        // Melyik versenyről milyen értesítés ment már ki - egy lekérdezésből,
-        // hogy a lista ne fusson N+1-be
-        $sentNotifications = $this->notificationService->getSentKinds(
+        // Versenyenként és fajtánként az értesítés állapota - egy
+        // lekérdezésből, hogy a lista ne fusson N+1-be
+        $notificationStatuses = $this->notificationService->getStatuses(
             array_column($competitions, 'id')
         );
+
+        // Ha ez túl régi, a háttérfeldolgozó (cron) valószínűleg nem fut
+        $oldestPendingAt = $this->notificationService
+            ->getMailQueueService()
+            ->oldestPendingCreatedAt();
+
         $recipientCount = $this->notificationService->countRecipients();
         $pageTitle = 'Versenyek kezelése - Admin';
 
@@ -1654,8 +1700,21 @@ class AdminController
         $message = 'Verseny sikeresen létrehozva!';
 
         if (isset($_POST['notify'])) {
-            $result = $this->notificationService->notifyAnnounced($competition);
-            $message .= ' ' . $this->describeNotification($result);
+            // Csak előjegyez, levelet nem küld: az átirányítás azonnali
+            try {
+                $result = $this->notificationService->notifyAnnounced($competition);
+
+                // A verseny létrejött, de a kihagyott vagy elakadt
+                // értesítést hiba-színnel kell jelezni, hogy feltűnjön
+                if ($result['skipped'] || $result['queued'] === 0) {
+                    Session::flash('error', $this->describeNotification($result));
+                } else {
+                    $message .= ' ' . $this->describeNotification($result);
+                }
+            } catch (\Throwable $e) {
+                error_log('[AdminController] Értesítés előjegyzési hiba: ' . $e->getMessage());
+                Session::flash('error', 'Az értesítés előjegyzése nem sikerült.');
+            }
         }
 
         Session::flash('success', $message);
@@ -1663,14 +1722,15 @@ class AdminController
     }
 
     /**
-     * Értesítés kézi kiküldése egy versenyről.
+     * Értesítés kézi előjegyzése egy versenyről.
      *
-     * Akkor kell, ha a szervező a létrehozásnál nem küldte ki, vagy a
+     * Akkor kell, ha a szervező a létrehozásnál nem küldte ki, a
      * nevezésindítási levelet szeretné azonnal elindítani, nem megvárva az
-     * ütemezett futtatást.
+     * ütemezett futtatást, vagy egy sikertelen ('failed') értesítést indít
+     * újra. A kérés csak előjegyez; a levelek a háttérben mennek ki.
      *
-     * A kétszeres kiküldést az adatbázis zárja ki, ezért itt elég a
-     * visszajelzést közvetíteni.
+     * A kétszeres kiküldést az adatbázis zárja ki (a foglalás csak új vagy
+     * 'failed' sort foglal le), ezért itt elég a visszajelzést közvetíteni.
      */
     public function competitionNotify(string $id): void
     {
@@ -1695,26 +1755,26 @@ class AdminController
 
             // Kihagyás és teljes kudarc esetén is HIBA-jelzés kell: siker
             // színben megjelenő "nem ment ki" üzenetet a szervező átfutná
-            if ($result['skipped'] || $result['sent'] === 0) {
+            if ($result['skipped'] || $result['queued'] === 0) {
                 Session::flash('error', $this->describeNotification($result));
             } else {
                 Session::flash('success', $this->describeNotification($result));
             }
         } catch (\Throwable $e) {
-            error_log('[AdminController] Értesítés kiküldési hiba: ' . $e->getMessage());
-            Session::flash('error', 'Az értesítés kiküldése nem sikerült.');
+            error_log('[AdminController] Értesítés előjegyzési hiba: ' . $e->getMessage());
+            Session::flash('error', 'Az értesítés előjegyzése nem sikerült.');
         }
 
         redirect('/admin/versenyek');
     }
 
     /**
-     * Emberi nyelvű összegzés egy kiküldésről.
+     * Emberi nyelvű összegzés egy előjegyzésről.
      *
-     * A sikertelen címeket is kiírjuk, mert a szervezőnek tudnia kell, ha
-     * valakihez nem ért el a levél - így utána tud járni telefonon.
+     * A levelek a háttérben mennek ki; a kiküldés eredménye a versenylistán
+     * látszik.
      *
-     * @param array{sent:int, failed:int, skipped:bool, reason:?string} $result
+     * @param array{queued:int, skipped:bool, reason:?string} $result
      */
     private function describeNotification(array $result): string
     {
@@ -1722,20 +1782,13 @@ class AdminController
             return (string) $result['reason'];
         }
 
-        // Nulla kiküldött levélnél a "kiküldve 0 tagnak" félrevezető lenne:
-        // a szervező azt hihetné, nincs kinek küldeni, holott a levelezés
-        // beállítása hibás. Ezért itt a konkrét okot mutatjuk.
-        if ($result['sent'] === 0) {
-            return 'Az értesítés NEM ment ki. ' . ($result['reason'] ?? 'Ismeretlen hiba.');
+        // Nulla előjegyzett levél kihagyás nélkül: az előjegyzés elakadt
+        if ($result['queued'] === 0) {
+            return 'Az értesítés NEM lett előjegyezve. ' . ($result['reason'] ?? 'Ismeretlen hiba.');
         }
 
-        $message = 'Értesítés kiküldve ' . $result['sent'] . ' tagnak.';
-
-        if ($result['failed'] > 0) {
-            $message .= ' ' . ($result['reason'] ?? $result['failed'] . ' címre nem sikerült.');
-        }
-
-        return $message;
+        return 'Értesítés előjegyezve ' . $result['queued'] . ' tagnak. '
+            . 'A levelek a háttérben, néhány percen belül mennek ki.';
     }
 
     /**
@@ -1916,10 +1969,12 @@ class AdminController
         // fiókok, amelyek már neveztek, nem jelennek meg: versenyenként egy
         // fiók egyszer nevezhet, tehát felkínálni sem érdemes őket.
         $registeredUserIds = array_filter(array_column($registrations, 'created_by_user_id'));
+        $allUsers = $this->authService->getAllUsers();
         $users = array_values(array_filter(
-            $this->authService->getAllUsers(),
+            $allUsers,
             static fn(array $user): bool => !in_array($user['id'], $registeredUserIds, true)
         ));
+        $reassignmentUsers = $allUsers;
 
         $errors = Session::getFlash('registration_errors') ?: [];
         $data = Session::getFlash('registration_data') ?: [];
@@ -1930,6 +1985,35 @@ class AdminController
         $content = ob_get_clean();
 
         require __DIR__ . '/../Views/layouts/admin.php';
+    }
+
+    /**
+     * Egy nevezés másik felhasználói fiókhoz kötése.
+     *
+     * A nevezés időpontja és így a listabeli helye változatlan marad.
+     */
+    public function registrationReassign(string $id): void
+    {
+        $this->requireAdmin();
+
+        $userId = trim($_POST['user_id'] ?? '');
+
+        try {
+            if ($userId === '') {
+                throw AppException::validationError('Válassz ki egy felhasználót.');
+            }
+
+            $competitionId = $this->competitionService->reassignRegistration($id, $userId);
+            Session::flash('success', 'A nevezés felhasználóhoz kötve.');
+            redirect('/admin/versenyek/' . $competitionId . '/nevezesek');
+        } catch (AppException $e) {
+            Session::flash('error', $e->getMessage());
+            redirect('/admin/versenyek');
+        } catch (\Throwable $e) {
+            error_log('[AdminController] Nevezés átkötési hiba: ' . $e->getMessage());
+            Session::flash('error', 'A nevezés átkötése nem sikerült.');
+            redirect('/admin/versenyek');
+        }
     }
 
     /**
@@ -2219,6 +2303,117 @@ class AdminController
             'url' => trim($_POST['url'] ?? ''),
             'date' => trim($_POST['broadcast_date'] ?? ''),
             'isLive' => isset($_POST['is_live']),
+        ];
+    }
+
+    // =====================================================================
+    // Támogatók (cégek és magánszemélyek)
+    // =====================================================================
+
+    /**
+     * Támogatók kezelése: lista, új felvitel és szerkesztés egy oldalon.
+     */
+    public function supporterList(): void
+    {
+        $this->requireAdmin();
+
+        $supporters = $this->supporterService->getAll();
+        $summary = $this->supporterService->getSummary();
+        $errors = Session::getFlash('supporter_errors') ?: [];
+        $data = Session::getFlash('supporter_data') ?: [];
+        $editId = $_GET['szerkeszt'] ?? null;
+        $pageTitle = 'Támogatók - Admin';
+
+        ob_start();
+        require __DIR__ . '/../Views/admin/supporters/index.php';
+        $content = ob_get_clean();
+
+        require __DIR__ . '/../Views/layouts/admin.php';
+    }
+
+    /**
+     * Új támogató felvitele (opcionális céglogó feltöltéssel).
+     */
+    public function supporterStore(): void
+    {
+        $this->requireAdmin();
+
+        $data = $this->supporterInput();
+
+        try {
+            $id = $this->supporterService->create($data, $_FILES['logo'] ?? null);
+            $supporter = $this->supporterService->getById($id);
+            Session::flash('success', 'A támogató felvéve: "' . ($supporter['name'] ?? '') . '".');
+        } catch (AppException $e) {
+            Session::flash('supporter_errors', ['new' => $e->getMessage()]);
+            Session::flash('supporter_data', $data);
+        } catch (\Throwable $e) {
+            error_log('[AdminController] Támogató felvitel hiba: ' . $e->getMessage());
+            Session::flash('error', 'A támogató felvitele nem sikerült.');
+        }
+
+        redirect('/admin/tamogatok');
+    }
+
+    /**
+     * Meglévő támogató adatainak és logójának módosítása.
+     */
+    public function supporterUpdate(string $id): void
+    {
+        $this->requireAdmin();
+
+        try {
+            $this->supporterService->update($id, $this->supporterInput(), $_FILES['logo'] ?? null);
+            Session::flash('success', 'A támogató adatai mentve.');
+            redirect('/admin/tamogatok');
+            return;
+        } catch (AppException $e) {
+            Session::flash('supporter_errors', [$id => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            error_log('[AdminController] Támogató mentési hiba: ' . $e->getMessage());
+            Session::flash('error', 'A támogató mentése nem sikerült.');
+        }
+
+        redirect('/admin/tamogatok?szerkeszt=' . urlencode($id));
+    }
+
+    /**
+     * Támogató törlése.
+     */
+    public function supporterDelete(string $id): void
+    {
+        $this->requireAdmin();
+
+        try {
+            $supporter = $this->supporterService->getById($id);
+            $this->supporterService->delete($id);
+            Session::flash(
+                'success',
+                'A támogató törölve: "' . ($supporter['name'] ?? '') . '".'
+            );
+        } catch (AppException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            error_log('[AdminController] Támogató törlési hiba: ' . $e->getMessage());
+            Session::flash('error', 'A támogató törlése nem sikerült.');
+        }
+
+        redirect('/admin/tamogatok');
+    }
+
+    /**
+     * @return array{name:string, type:string, tier:string, description:string, websiteUrl:string, sortOrder:string, removeLogo:bool}
+     */
+    private function supporterInput(): array
+    {
+        return [
+            'name' => trim($_POST['name'] ?? ''),
+            'type' => trim($_POST['supporter_type'] ?? ''),
+            'tier' => trim($_POST['tier'] ?? ''),
+            'description' => trim($_POST['description'] ?? ''),
+            'websiteUrl' => trim($_POST['website_url'] ?? ''),
+            'sortOrder' => trim($_POST['sort_order'] ?? '0'),
+            'removeLogo' => isset($_POST['remove_logo']),
         ];
     }
 

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\CompetitionNotification;
+use App\Models\MailQueue;
 use App\Models\User;
 use PDO;
-use Ramsey\Uuid\Uuid;
+use Throwable;
 
 /**
  * Körlevelek a klub tagjainak.
@@ -22,36 +23,69 @@ use Ramsey\Uuid\Uuid;
  *
  * A KÉTSZERES KIKÜLDÉS ELLENI VÉDELEM az adatbázisban van, nem itt: a
  * competition_notifications tábla (competition_id, kind) párja egyedi, és a
- * foglalás ELŐBB történik, mint a küldés. Így akkor sem megy ki kétszer, ha
- * a szervező rákattint a gombra, miközben az ütemezett futtatás is elindul.
+ * foglalás ELŐBB történik, mint az előjegyzés. Így akkor sem megy ki kétszer,
+ * ha a szervező rákattint a gombra, miközben az ütemezett futtatás is elindul.
  *
- * A küldés a kérés szálán, egymás után történik. Egy klubméretű
- * címzettlistánál ez elfogadható; ha a taglista jelentősen megnő, a
- * tools/send-notifications.php ütemezett futtatása a helyes út, mert az nem
- * egy HTTP kérés időkorlátja alatt fut.
+ * A szolgáltatás levelet NEM küld: a leveleket a levélsorba (mail_queue)
+ * jegyzi elő, és a kérés azonnal visszatér. A kiküldést a percenként futó
+ * háttérfeldolgozó végzi (MailQueueService::processBatch()), amely a végén
+ * a finalize() metódussal rögzíti az értesítés valós eredményét.
  */
 class NotificationService
 {
+    /** Kihagyás oka: nincs címzett */
+    public const REASON_NO_RECIPIENTS = 'Nincs regisztrált tag, akinek ki lehetne küldeni.';
+
+    /** Kihagyás oka: az értesítés már elő van jegyezve vagy kiment */
+    public const REASON_ALREADY_QUEUED = 'Ez az értesítés már elő van jegyezve vagy kiment.';
+
+    /** Hiba oka: az előjegyzés adatbázishibán elakadt */
+    public const REASON_ENQUEUE_FAILED = 'Az értesítés előjegyzése nem sikerült (adatbázishiba). '
+        . 'Semmi nem került a levélsorba, az értesítés később újra elindítható.';
+
+    /** Az értesítés lezárásának oka, ha egyetlen sorelem sem tartozott hozzá */
+    public const REASON_NOTHING_QUEUED = 'Az értesítéshez nem tartozott előjegyzett levél.';
+
     private CompetitionNotification $notificationModel;
     private User $userModel;
+    private MailQueue $mailQueue;
+    private MailQueueService $mailQueueService;
 
+    /**
+     * @param MailQueueService|null $mailQueueService Az előjegyzést végző
+     *     szolgáltatás. Ha nincs megadva, ugyanazzal a kapcsolattal és
+     *     küldővel készül, és az értesítések lezárását ez a példány végzi.
+     *     Megadott példány lezáró hívhatóját nem írjuk felül.
+     */
     public function __construct(
         private PDO $db,
-        private EmailService $emailService
+        private EmailService $emailService,
+        ?MailQueueService $mailQueueService = null
     ) {
         $this->notificationModel = new CompetitionNotification($db);
         $this->userModel = new User($db);
+        $this->mailQueue = new MailQueue($db);
+        $this->mailQueueService = $mailQueueService
+            ?? new MailQueueService($db, $emailService, $this->finalize(...));
     }
 
     /**
-     * Értesítés az új versenykiírásról.
+     * A levélsor szolgáltatása, a háttérfeldolgozónak (processBatch()).
+     */
+    public function getMailQueueService(): MailQueueService
+    {
+        return $this->mailQueueService;
+    }
+
+    /**
+     * Értesítés előjegyzése az új versenykiírásról.
      *
      * @param array<string, mixed> $competition
-     * @return array{sent:int, failed:int, skipped:bool, reason:?string}
+     * @return array{queued:int, skipped:bool, reason:?string}
      */
     public function notifyAnnounced(array $competition): array
     {
-        return $this->dispatch(
+        return $this->enqueue(
             $competition,
             CompetitionNotification::KIND_ANNOUNCED,
             'Új verseny: ' . $competition['name'],
@@ -60,14 +94,14 @@ class NotificationService
     }
 
     /**
-     * Értesítés arról, hogy megnyílt a nevezés.
+     * Értesítés előjegyzése arról, hogy megnyílt a nevezés.
      *
      * @param array<string, mixed> $competition
-     * @return array{sent:int, failed:int, skipped:bool, reason:?string}
+     * @return array{queued:int, skipped:bool, reason:?string}
      */
     public function notifyRegistrationOpen(array $competition): array
     {
-        return $this->dispatch(
+        return $this->enqueue(
             $competition,
             CompetitionNotification::KIND_REGISTRATION_OPEN,
             'Megnyílt a nevezés: ' . $competition['name'],
@@ -76,32 +110,33 @@ class NotificationService
     }
 
     /**
-     * Minden olyan versenyről kiküldi a nevezésindítási értesítést, amelynél
-     * a nevezés már megnyílt, de a levél még nem ment ki.
+     * Minden olyan versenyről előjegyzi a nevezésindítási értesítést,
+     * amelynél a nevezés már megnyílt, de az értesítésnek még nincs sora.
      *
      * Erre azért van szükség, mert a nevezés megnyílása IDŐPONT, nem
-     * felhasználói művelet: nincs kérés, amihez hozzá lehetne kötni a
-     * küldést. Két helyről hívjuk - az ütemezett futtatásból
-     * (tools/send-notifications.php) és a szervezői áttekintő oldalról -,
-     * hogy cron nélkül se maradjon el.
+     * felhasználói művelet: nincs kérés, amihez hozzá lehetne kötni. A
+     * háttérfeldolgozó minden futáskor meghívja; a hívás csak előjegyez,
+     * ezért a szervezői felületről is gyors.
      *
-     * @return array<array{competition:string, sent:int, failed:int}>
+     * A kihagyott versenyek (nincs címzett, közben más jegyezte elő) és az
+     * adatbázishibán elakadt előjegyzések nem szerepelnek az eredményben.
+     *
+     * @return array<array{competition:string, queued:int}>
      */
-    public function sendDueRegistrationOpenNotices(): array
+    public function enqueueDueRegistrationOpenNotices(): array
     {
         $results = [];
 
         foreach ($this->notificationModel->findDueForRegistrationOpen() as $competition) {
             $result = $this->notifyRegistrationOpen($competition);
 
-            if ($result['skipped']) {
+            if ($result['skipped'] || $result['queued'] === 0) {
                 continue;
             }
 
             $results[] = [
                 'competition' => $competition['name'],
-                'sent' => $result['sent'],
-                'failed' => $result['failed'],
+                'queued' => $result['queued'],
             ];
         }
 
@@ -109,24 +144,92 @@ class NotificationService
     }
 
     /**
-     * Egy verseny kiküldött értesítései.
+     * Egy értesítés lezárása, ha minden sorelemének van végállapota.
      *
-     * @return array<string, array{sent_at:string, recipient_count:int, failed_count:int}>
+     * Amíg van függő ('pending') vagy küldés alatti ('sending') sorelem, nem
+     * tesz semmit. Utána a sorelemek valós eredményét rögzíti: legalább egy
+     * kiment levélnél 'sent', különben 'failed' a legutóbbi hibaüzenettel,
+     * és az utóbbi újra előjegyezhető.
+     *
+     * A MailQueueService::processBatch() hívja minden érintett értesítésre.
+     *
+     * @return bool true, ha az értesítés lezárult
      */
-    public function getStatus(string $competitionId): array
+    public function finalize(string $notificationId): bool
     {
-        return $this->notificationModel->findByCompetition($competitionId);
+        $counts = $this->mailQueue->countByStatus($notificationId);
+
+        if ($counts[MailQueue::STATUS_PENDING] > 0 || $counts[MailQueue::STATUS_SENDING] > 0) {
+            return false;
+        }
+
+        $sent = $counts[MailQueue::STATUS_SENT];
+        $failed = $counts[MailQueue::STATUS_FAILED];
+        $error = null;
+
+        if ($sent === 0) {
+            $error = $this->mailQueue->latestErrorForNotification($notificationId)
+                ?? ($failed > 0 ? MailQueueService::UNKNOWN_SEND_ERROR : self::REASON_NOTHING_QUEUED);
+        }
+
+        return $this->notificationModel->finalize(
+            $notificationId,
+            $sent,
+            $failed,
+            $error,
+            date('Y-m-d H:i:s')
+        );
     }
 
     /**
      * Több verseny értesítési állapota, a szervezői listához.
      *
+     * Előjegyzett ('queued') értesítésnél a 'sent' és 'failed' a levélsor
+     * eddigi haladása (x / queued kész), lezárt értesítésnél a rögzített
+     * végeredmény. Egy fajta kulcsa csak akkor szerepel, ha az értesítésnek
+     * van sora.
+     *
      * @param array<string> $competitionIds
-     * @return array<string, array<string, true>>
+     * @return array<string, array<string, array{status:string, queued:int, sent:int, failed:int, last_error:?string}>>
+     *     verseny => fajta => állapot
      */
-    public function getSentKinds(array $competitionIds): array
+    public function getStatuses(array $competitionIds): array
     {
-        return $this->notificationModel->findKindsByCompetitions($competitionIds);
+        $rows = $this->notificationModel->findKindsByCompetitions(array_values($competitionIds));
+
+        $queuedIds = [];
+
+        foreach ($rows as $kinds) {
+            foreach ($kinds as $row) {
+                if ($row['status'] === CompetitionNotification::STATUS_QUEUED) {
+                    $queuedIds[] = $row['id'];
+                }
+            }
+        }
+
+        $progress = $this->mailQueue->progressByNotifications($queuedIds);
+
+        $result = [];
+
+        foreach ($rows as $competitionId => $kinds) {
+            foreach ($kinds as $kind => $row) {
+                $isQueued = $row['status'] === CompetitionNotification::STATUS_QUEUED;
+
+                $result[$competitionId][$kind] = [
+                    'status' => $row['status'],
+                    'queued' => $row['queued_count'],
+                    'sent' => $isQueued
+                        ? $progress[$row['id']][MailQueue::STATUS_SENT]
+                        : $row['recipient_count'],
+                    'failed' => $isQueued
+                        ? $progress[$row['id']][MailQueue::STATUS_FAILED]
+                        : $row['failed_count'],
+                    'last_error' => $row['last_error'],
+                ];
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -139,85 +242,121 @@ class NotificationService
     }
 
     /**
-     * A kiküldés közös menete: foglalás, küldés, eredmény rögzítése.
+     * Az előjegyzés közös menete: címzettek, foglalás, levélsor.
+     *
+     * A foglalás, a sorelemek beírása és az előjegyzett darabszám rögzítése
+     * egy tranzakcióban történik. Adatbázishibánál a tranzakció
+     * visszagördül, a foglalás törlődik, és a hívó hibás eredményt kap -
+     * kivétel nem jut ki, hogy a szervezői kérés ne 500-zal végződjön.
      *
      * @param array<string, mixed> $competition
-     * @return array{sent:int, failed:int, skipped:bool, reason:?string}
+     * @return array{queued:int, skipped:bool, reason:?string}
      */
-    private function dispatch(array $competition, string $kind, string $subject, string $body): array
+    private function enqueue(array $competition, string $kind, string $subject, string $body): array
     {
-        $recipients = array_column($this->userModel->findAllForMailing(), 'email');
+        $notificationId = null;
+        $ownTransaction = false;
 
-        if ($recipients === []) {
-            return [
-                'sent' => 0,
-                'failed' => 0,
-                'skipped' => true,
-                'reason' => 'Nincs regisztrált tag, akinek ki lehetne küldeni.',
-            ];
-        }
+        try {
+            $recipients = array_column($this->userModel->findAllForMailing(), 'email');
 
-        // Foglalás: aki be tudja szúrni a sort, az küld. Ütközésnél az
-        // értesítés már kiment, tehát nincs mit tenni.
-        $notificationId = Uuid::uuid4()->toString();
+            if ($recipients === []) {
+                return self::skipped(self::REASON_NO_RECIPIENTS);
+            }
 
-        if (!$this->notificationModel->claim($notificationId, $competition['id'], $kind)) {
-            return [
-                'sent' => 0,
-                'failed' => 0,
-                'skipped' => true,
-                'reason' => 'Ez az értesítés már kiment erről a versenyről.',
-            ];
-        }
+            // A tartalom egyszer készül el, és minden sorelem ugyanezt kapja
+            $html = $this->emailService->wrapHtml($subject, $body);
 
-        $html = $this->emailService->wrapHtml($subject, $body);
-        $result = $this->emailService->sendToMany($recipients, $subject, $html);
+            $ownTransaction = !$this->db->inTransaction();
 
-        if ($result['failedAddresses'] !== []) {
+            if ($ownTransaction) {
+                $this->db->beginTransaction();
+            }
+
+            // Foglalás: aki be tudja szúrni (vagy a 'failed' sort újra
+            // lefoglalni), az jegyez elő. Ütközésnél valaki más már megtette.
+            $notificationId = $this->notificationModel->claim((string) $competition['id'], $kind);
+
+            if ($notificationId === null) {
+                if ($ownTransaction) {
+                    $this->db->commit();
+                }
+
+                return self::skipped(self::REASON_ALREADY_QUEUED);
+            }
+
+            $queued = $this->mailQueueService->enqueueMany($notificationId, $recipients, $subject, $html);
+
+            if ($queued === 0) {
+                // Csak üres címek voltak: nincs kinek küldeni
+                $this->notificationModel->release($notificationId);
+
+                if ($ownTransaction) {
+                    $this->db->commit();
+                }
+
+                return self::skipped(self::REASON_NO_RECIPIENTS);
+            }
+
+            $this->notificationModel->markQueued($notificationId, $queued);
+
+            if ($ownTransaction) {
+                $this->db->commit();
+            }
+
+            return ['queued' => $queued, 'skipped' => false, 'reason' => null];
+        } catch (Throwable $e) {
+            if ($ownTransaction && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
             error_log(
-                '[NotificationService] ' . $kind . ' - nem sikerült ' . $result['failed']
-                . ' címre kiküldeni: ' . implode(', ', array_slice($result['failedAddresses'], 0, 10))
-                . ' - ' . ($this->emailService->getLastError() ?? 'ismeretlen hiba')
+                '[NotificationService] ' . $kind . ' előjegyzése sikertelen ('
+                . ($competition['id'] ?? '?') . '): ' . $e->getMessage()
+            );
+
+            if ($notificationId !== null) {
+                $this->releaseUnfinishedClaim((string) $competition['id'], $kind, $notificationId);
+            }
+
+            return ['queued' => 0, 'skipped' => false, 'reason' => self::REASON_ENQUEUE_FAILED];
+        }
+    }
+
+    /**
+     * Az elakadt előjegyzés foglalásának törlése.
+     *
+     * A saját tranzakció visszagördítése után az új foglalás már nem létezik,
+     * az újrafoglalt sor pedig visszakapja a korábbi 'failed' állapotát és
+     * sorelemeit - ezeket nem töröljük. Ha a sor 'queued' állapotban maradt
+     * (például mert a hívó külső tranzakciója nem gördült vissza), töröljük,
+     * hogy az értesítés újra indítható legyen.
+     */
+    private function releaseUnfinishedClaim(string $competitionId, string $kind, string $notificationId): void
+    {
+        try {
+            $current = $this->notificationModel->findByCompetition($competitionId)[$kind] ?? null;
+
+            if ($current !== null
+                && $current['id'] === $notificationId
+                && $current['status'] === CompetitionNotification::STATUS_QUEUED
+            ) {
+                $this->notificationModel->release($notificationId);
+            }
+        } catch (Throwable $e) {
+            error_log(
+                '[NotificationService] A foglalás törlése sikertelen (' . $notificationId . '): '
+                . $e->getMessage()
             );
         }
+    }
 
-        // Ha EGYETLEN levél sem ment ki, a foglalást visszavonjuk.
-        //
-        // Enélkül a napló sora megmaradna, és a (competition_id, kind) egyedi
-        // kulcs MINDEN további kísérletet elutasítana: az értesítés örökre
-        // kiküldöttnek látszana, holott senki nem kapta meg. Rossz SMTP
-        // beállítás mellett pont ez történt - a javítás után sem lehetett
-        // volna újraküldeni, csak az adatbázissor kézi törlésével.
-        //
-        // Részleges sikernél NEM szabadítunk fel: akik megkapták, azoknak a
-        // második futás kétszer küldené el.
-        if ($result['sent'] === 0) {
-            $this->notificationModel->release($notificationId);
-
-            return [
-                'sent' => 0,
-                'failed' => $result['failed'],
-                'skipped' => false,
-                'reason' => 'Egyetlen levél sem ment ki, ezért az értesítés újra megkísérelhető. '
-                    . 'Ok: ' . ($this->emailService->getLastError() ?? 'ismeretlen hiba'),
-            ];
-        }
-
-        $this->notificationModel->recordResult(
-            $notificationId,
-            $result['sent'],
-            $result['failed']
-        );
-
-        return [
-            'sent' => $result['sent'],
-            'failed' => $result['failed'],
-            'skipped' => false,
-            'reason' => $result['failed'] > 0
-                ? $result['failed'] . ' címre nem sikerült kiküldeni. Ok: '
-                    . ($this->emailService->getLastError() ?? 'ismeretlen hiba')
-                : null,
-        ];
+    /**
+     * @return array{queued:int, skipped:bool, reason:?string}
+     */
+    private static function skipped(string $reason): array
+    {
+        return ['queued' => 0, 'skipped' => true, 'reason' => $reason];
     }
 
     /**

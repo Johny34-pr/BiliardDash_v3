@@ -150,6 +150,10 @@ class SitemapController
             $urls[] = $this->url('/forum', null, 'daily', '0.7');
         }
 
+        if (supportersEnabled()) {
+            $urls[] = $this->url('/tamogatok', null, 'monthly', '0.5');
+        }
+
         // A közvetítések oldala csak akkor tartalom, ha van felvett
         // közvetítés. Üresen is elérhető (nem kapcsolható modul), de egy üres
         // lista nem való az indexbe.

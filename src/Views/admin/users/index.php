@@ -8,7 +8,26 @@
  *
  * @var array      $users       Fiókok (id, name, email, phone, city, created_at, registration_count)
  * @var array|null $newPassword Épp visszaállított jelszó: ['name' => ..., 'password' => ...]
+ * @var string $search Aktív keresőkifejezés
+ * @var string $sort Aktív rendezési oszlop
+ * @var string $direction Aktív rendezési irány
  */
+$queryUrl = static function (string $column) use ($search, $sort, $direction): string {
+    $nextDirection = $sort === $column && $direction === 'asc' ? 'desc' : 'asc';
+
+    return '/admin/felhasznalok?' . http_build_query([
+        'kereses' => $search,
+        'rendezes' => $column,
+        'irany' => $nextDirection,
+    ]);
+};
+$sortIndicator = static function (string $column) use ($sort, $direction): string {
+    if ($sort !== $column) {
+        return '';
+    }
+
+    return $direction === 'asc' ? ' ↑' : ' ↓';
+};
 ?>
 <header class="mb-7">
     <p class="eyebrow mb-2">Közösség</p>
@@ -17,6 +36,20 @@
         <p class="text-sand-500 mt-1"><?= count($users) ?> regisztrált fiók</p>
     <?php endif; ?>
 </header>
+
+<form method="GET" action="/admin/felhasznalok" class="card p-4 mb-7 flex flex-wrap items-end gap-3">
+    <div class="min-w-[16rem] flex-1">
+        <label for="user-search" class="label">Keresés</label>
+        <input type="search" id="user-search" name="kereses"
+               value="<?= e($search) ?>"
+               placeholder="Név, e-mail, telefon vagy település"
+               class="field">
+    </div>
+    <button type="submit" class="btn btn-primary">Szűrés</button>
+    <?php if ($search !== ''): ?>
+        <a href="/admin/felhasznalok" class="btn btn-ghost">Szűrés törlése</a>
+    <?php endif; ?>
+</form>
 
 <?php if (!empty($newPassword)): ?>
     <!--
@@ -77,12 +110,12 @@
             <table class="admin-table">
                 <thead>
                     <tr>
-                        <th scope="col">Név</th>
-                        <th scope="col">E-mail</th>
-                        <th scope="col">Telefon</th>
-                        <th scope="col">Település</th>
-                        <th scope="col" class="text-center">Nevezés</th>
-                        <th scope="col">Regisztrált</th>
+                        <th scope="col"><a href="<?= e($queryUrl('name')) ?>">Név<?= e($sortIndicator('name')) ?></a></th>
+                        <th scope="col"><a href="<?= e($queryUrl('email')) ?>">E-mail<?= e($sortIndicator('email')) ?></a></th>
+                        <th scope="col"><a href="<?= e($queryUrl('phone')) ?>">Telefon<?= e($sortIndicator('phone')) ?></a></th>
+                        <th scope="col"><a href="<?= e($queryUrl('city')) ?>">Település<?= e($sortIndicator('city')) ?></a></th>
+                        <th scope="col" class="text-center"><a href="<?= e($queryUrl('registrations')) ?>">Nevezés<?= e($sortIndicator('registrations')) ?></a></th>
+                        <th scope="col"><a href="<?= e($queryUrl('created_at')) ?>">Regisztrált<?= e($sortIndicator('created_at')) ?></a></th>
                         <th scope="col" class="text-right">Műveletek</th>
                     </tr>
                 </thead>
