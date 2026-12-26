@@ -43,7 +43,10 @@ $shareImage = siteUrl($ogImage ?? publicAsset('/assets/images/og-default.png'));
  * tartalmat vinnének az indexbe. Az útvonal alapú szabály akkor is véd,
  * ha egy kontroller elfelejti beállítani a $noIndex változót.
  */
-$privatePrefixes = ['/admin', '/fiok', '/belepes', '/regisztracio', '/kilepes'];
+$privatePrefixes = [
+    '/admin', '/fiok', '/belepes', '/regisztracio', '/kilepes',
+    '/elfelejtett-jelszo', '/jelszo-visszaallitas',
+];
 $currentPath = currentUrl();
 $blockIndexing = !empty($noIndex);
 

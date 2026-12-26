@@ -104,6 +104,15 @@ $router->get('/belepes', 'AuthController@loginForm');
 $router->post('/belepes', 'AuthController@login');
 $router->get('/kilepes', 'AuthController@logout');
 
+// Elfelejtett jelszó: a tag e-mailben kap egy egyszer használható, 60 percig
+// érvényes hivatkozást. A tokenes cím a tokent a sessionbe teszi, és a token
+// nélküli /jelszo-visszaallitas oldalra irányít, ahol az új jelszó megadható.
+$router->get('/elfelejtett-jelszo', 'AuthController@forgotPasswordForm');
+$router->post('/elfelejtett-jelszo', 'AuthController@sendPasswordResetLink');
+$router->get('/jelszo-visszaallitas', 'AuthController@resetPasswordForm');
+$router->post('/jelszo-visszaallitas', 'AuthController@resetPassword');
+$router->get('/jelszo-visszaallitas/{token}', 'AuthController@showPasswordResetLink');
+
 // Fiók - saját nevezések és jelszó kezelése
 $router->get('/fiok', 'AuthController@account');
 $router->post('/fiok/nevezes/{id}/visszavonas', 'AuthController@deleteRegistration');

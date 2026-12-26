@@ -108,6 +108,8 @@ class SitemapController
             'Disallow: /belepes',
             'Disallow: /regisztracio',
             'Disallow: /kilepes',
+            'Disallow: /elfelejtett-jelszo',
+            'Disallow: /jelszo-visszaallitas',
             '',
             '# A feltöltött fájlok közvetlen listázása nem tartalom',
             'Disallow: /uploads/',

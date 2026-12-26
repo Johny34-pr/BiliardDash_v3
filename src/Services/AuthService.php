@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Core\AppException;
 use App\Models\Competition;
+use App\Models\PasswordResetToken;
 use App\Models\Registration;
 use App\Models\User;
 use PDO;
@@ -34,12 +35,14 @@ class AuthService
     private User $userModel;
     private Registration $registrationModel;
     private Competition $competitionModel;
+    private PasswordResetToken $passwordResetTokenModel;
 
     public function __construct(private PDO $db)
     {
         $this->userModel = new User($db);
         $this->registrationModel = new Registration($db);
         $this->competitionModel = new Competition($db);
+        $this->passwordResetTokenModel = new PasswordResetToken($db);
     }
 
     /**
@@ -185,6 +188,7 @@ class AuthService
         }
 
         $this->userModel->updatePassword($id, password_hash($password, PASSWORD_DEFAULT));
+        $this->passwordResetTokenModel->deleteAllForUser($id);
     }
 
     /**
@@ -226,6 +230,10 @@ class AuthService
 
         $this->userModel->updatePassword($id, password_hash($password, PASSWORD_DEFAULT));
 
+        // A tag korábban kért "elfelejtett jelszó" hivatkozása ne írhassa
+        // felül a szervező által beállított jelszót
+        $this->passwordResetTokenModel->deleteAllForUser($id);
+
         return $password;
     }
 
@@ -257,6 +265,9 @@ class AuthService
         }
 
         $this->userModel->updatePassword($id, password_hash($newPassword, PASSWORD_DEFAULT));
+
+        // A korábban kért "elfelejtett jelszó" hivatkozások ne írhassák felül
+        $this->passwordResetTokenModel->deleteAllForUser($id);
     }
 
     /**

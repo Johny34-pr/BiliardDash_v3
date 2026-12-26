@@ -24,6 +24,7 @@ Az Okányi Biliárd Klub közösségi weboldala: hírek, fotógaléria és onlin
 - Nevezés **csak belépve, kizárólag a saját nevében** — a név és az e-mail cím a fiókból származik
 - Saját nevezések áttekintése és visszavonása a nevezési határidőig
 - Saját jelszó megváltoztatása a fiók oldalán
+- Elfelejtett jelszó: új jelszó beállítása az e-mailben kapott hivatkozással
 
 **Fórum** (kapcsolható modul, alapértelmezetten kikapcsolva)
 
@@ -131,6 +132,7 @@ nyilvántartásba a korábbi migrációkat, hogy ne próbálja újra alkalmazni 
 | `013` | Verseny jegyzőkönyve (`competitions.protocol_*`) |
 | `014` | Közvetítések (`broadcasts`); a `broadcast_url` beállítás értéke átkerül a táblába |
 | `016` | Levélsor (`mail_queue`); a `competition_notifications` új oszlopai: `status`, `queued_count`, `last_error` |
+| `017` | Elfelejtett jelszó hivatkozások tokenjei (`password_reset_tokens`) |
 
 **Frissítés a `016` migrációra.** Meglévő telepítésen a `php tools/migrate.php`
 futtatása után a korábbi értesítések `sent` állapotot kapnak, tehát nem
@@ -398,6 +400,9 @@ A `REQUEST_URI` változatlan marad, így a Router az eredeti útvonalat kapja me
 | GET, POST | `/regisztracio` | `AuthController@registerForm`, `@register` |
 | GET, POST | `/belepes` | `AuthController@loginForm`, `@login` |
 | GET | `/kilepes` | `AuthController@logout` |
+| GET, POST | `/elfelejtett-jelszo` | `AuthController@forgotPasswordForm`, `@sendPasswordResetLink` |
+| GET | `/jelszo-visszaallitas/{token}` | `AuthController@showPasswordResetLink` (a tokent a sessionbe teszi, és átirányít) |
+| GET, POST | `/jelszo-visszaallitas` | `AuthController@resetPasswordForm`, `@resetPassword` |
 | GET | `/fiok` | `AuthController@account` |
 | POST | `/fiok/nevezes/{id}/visszavonas` | `AuthController@deleteRegistration` |
 | POST | `/fiok/jelszo` | `AuthController@changePassword` |
@@ -524,7 +529,7 @@ mert a mentett hivatkozáson keresztül sem érhető el a tartalom.
 │                                 AppException, helpers
 ├── config/                     → database.php, app.php, mail.php, routes.php,
 │                                 contact.php
-├── database/migrations/        → 001 … 016 (sorszámozott SQL)
+├── database/migrations/        → 001 … 017 (sorszámozott SQL)
 ├── tools/                      → migrate.php, build-css.php,
 │                                 generate-icons.php, backfill-images.php,
 │                                 process-mail-queue.php,
@@ -611,8 +616,38 @@ Mindkét út csökkenti a `registrant_count`-ot, hogy konzisztens maradjon a val
 
 **Jelszavak.** `password_hash()` (bcrypt) tárolás, a hash soha nem kerül sessionbe vagy naplóba. A bejelentkezés nem árulja el, hogy az e-mail cím vagy a jelszó volt hibás, így nem lehet vele létező fiókokat felderíteni. Nincs e-mail-cím megerősítés.
 
-**Jelszó-visszaállítás.** Nincs önkiszolgáló „elfelejtett jelszó" folyamat; a
-visszaállítást a szervező végzi a `/admin/felhasznalok` oldalon. A rendszer
+**Elfelejtett jelszó (önkiszolgáló).** A belépő oldal „Elfelejtetted?”
+hivatkozása (sikertelen belépés után a hibaüzenetben is) a
+`/elfelejtett-jelszo` oldalra visz, a már beírt e-mail címmel kitöltve. A
+fiók oldaláról is elérhető annak, aki a jelszócseréhez a jelenlegi jelszavát
+sem tudja.
+
+1. A tag megadja az e-mail címét. A visszajelzés mindig ugyanaz („ha tartozik
+   fiók a címhez, elküldtük”), így az oldal nem árulja el, létezik-e a fiók.
+   Kivétel, ha a levelező hibát ad: ezt kiírjuk, különben a tag hiába várna.
+2. A levélben egy `/jelszo-visszaallitas/{token}` hivatkozás érkezik, ami
+   **60 percig** érvényes és **egyszer** használható.
+3. A hivatkozás a tokent a sessionbe teszi, és a token nélküli
+   `/jelszo-visszaallitas` oldalra irányít: így a token nem marad a címsorban,
+   az előzményekben és az oldal canonical URL-jében. A megnyitás még nem
+   használja fel a tokent, mert a levelezők linkellenőrzői is megnyitják.
+4. Az új jelszó mentésekor a token felhasználódik, a fiók többi kiküldött
+   hivatkozása is érvényét veszti, a „belépés megjegyzése” tokenek törlődnek,
+   és a rendszer azonnal belépteti a tagot.
+
+| Részlet | Megoldás |
+| --- | --- |
+| Token | 256 bites `random_bytes()`; az adatbázisban csak a SHA-256 lenyomata (`password_reset_tokens`) |
+| Elárasztás ellen | ugyanarra a fiókra 2 percen belül nem megy ki újabb levél; kívülről ez is sikeresnek látszik |
+| Párhuzamos beküldés | a token törlése és a jelszó mentése egy tranzakcióban; csak a törlést elvégző kérés ment |
+| Más jelszócsere | a saját jelszócsere és a szervezői visszaállítás is törli a függő hivatkozásokat |
+| Levél | azonnal, a kérésben megy ki (nem a levélsoron), mert a tag várja, és a sorba írt HTML nyíltan tárolná a hivatkozást |
+
+A hivatkozás az `APP_URL` alapján épül fel, ezért élesben azt a valódi
+domainre kell állítani.
+
+**Jelszó-visszaállítás a szervező által.** Ha a tag az e-mail címét sem éri
+el, a visszaállítást a szervező végzi a `/admin/felhasznalok` oldalon. A rendszer
 12 karakteres jelszót generál, amelyből kimaradnak az összekeverhető karakterek
 (`0`/`O`, `1`/`l`/`I`), mert a jelszót jellemzően telefonon diktálják.
 
@@ -654,7 +689,7 @@ amelynek a nevezéseit már névtelenítettük. A törlés csak a látogatói
 munkamenetet zárja le; ha ugyanabban a böngészőben szervezői mód is aktív, az
 érintetlen marad.
 
-**Publikus útvonalak:** `/regisztracio`, `/belepes`, `/kilepes`, `/fiok`, valamint `POST /fiok/nevezes/{id}/visszavonas`, `POST /fiok/jelszo` és `POST /fiok/torles`.
+**Publikus útvonalak:** `/regisztracio`, `/belepes`, `/kilepes`, `/elfelejtett-jelszo`, `/jelszo-visszaallitas`, `/fiok`, valamint `POST /fiok/nevezes/{id}/visszavonas`, `POST /fiok/jelszo` és `POST /fiok/torles`.
 
 Az admin nevezői listája jelvénnyel mutatja, hogy egy nevezés vendégként vagy fiókkal érkezett.
 
@@ -760,7 +795,8 @@ A rendszer két alkalommal küld körlevelet minden regisztrált tagnak:
 áttekintő) csak előjegyzi a leveleket a `mail_queue` táblába, a kiküldést a
 percenként futó `tools/process-mail-queue.php` végzi (lásd a Telepítés
 6. pontját). A nevezési visszaigazolás ugyanígy, előjegyezve megy ki. A
-jelszó-visszaállító levél ezzel szemben azonnal, a kérésben megy ki.
+jelszó-visszaállító levelek (a szervezői értesítő és az „elfelejtett jelszó”
+hivatkozás) ezzel szemben azonnal, a kérésben mennek ki.
 
 **A kétszeres kiküldés ellen adatbázis szintű védelem van**, nem alkalmazásbeli
 ellenőrzés: a `competition_notifications` táblán `UNIQUE (competition_id, kind)`,

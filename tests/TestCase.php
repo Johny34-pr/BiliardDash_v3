@@ -309,6 +309,18 @@ abstract class TestCase extends PHPUnitTestCase
             )
         ');
 
+        // "Elfelejtett jelszó" hivatkozások tokenjei (017-es migráció)
+        $this->db->exec('
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ');
+
         // Belépés megjegyzésének tokenjei
         $this->db->exec('
             CREATE TABLE IF NOT EXISTS remember_tokens (

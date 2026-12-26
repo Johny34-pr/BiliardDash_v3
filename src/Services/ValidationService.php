@@ -268,6 +268,44 @@ class ValidationService
         return $v;
     }
 
+    /**
+     * Az "elfelejtett jelszó" kérés: csak az e-mail cím formája számít.
+     *
+     * Hogy létezik-e hozzá fiók, azt szándékosan nem itt és nem hibaüzenetben
+     * döntjük el (PasswordResetService::requestReset).
+     */
+    public function validatePasswordResetRequest(array $data): Validator
+    {
+        $v = new Validator();
+        $v->required('email', $data['email'] ?? null, 'Az e-mail cím megadása kötelező')
+          ->email('email', $data['email'] ?? null, 'Érvénytelen e-mail formátum')
+          ->maxLength('email', $data['email'] ?? null, 255, 'Az e-mail cím maximum 255 karakter lehet');
+        return $v;
+    }
+
+    /**
+     * Új jelszó megadása a visszaállító hivatkozáson keresztül.
+     *
+     * Ugyanazok a szabályok, mint a regisztrációnál: a visszaállítás nem ok
+     * arra, hogy gyengébb jelszó kerülhessen a rendszerbe.
+     */
+    public function validatePasswordReset(array $data): Validator
+    {
+        $v = new Validator();
+        $minLength = AuthService::MIN_PASSWORD_LENGTH;
+
+        // A sorrend szándékos: üres mezőnél a "kötelező" üzenet írja felül a
+        // hosszra vonatkozót, mert az a pontosabb
+        $v->minLength('password', $data['password'] ?? null, $minLength, "A jelszó legalább {$minLength} karakter legyen")
+          ->required('password', $data['password'] ?? null, 'Add meg az új jelszót');
+
+        if (!empty($data['password']) && ($data['passwordConfirm'] ?? '') !== $data['password']) {
+            $v->addError('passwordConfirm', 'A két jelszó nem egyezik');
+        }
+
+        return $v;
+    }
+
     public function validateImageUpload(array $file): Validator
     {
         $v = new Validator();

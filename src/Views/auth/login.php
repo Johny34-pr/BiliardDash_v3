@@ -16,12 +16,25 @@
         <h1 class="text-3xl font-bold tracking-tightest text-billiard-green-900">Belépés</h1>
     </header>
 
+    <?php
+    // Az "elfelejtett jelszó" oldal a már beírt címmel nyílik, hogy ne
+    // kelljen újra begépelni
+    $forgotHref = '/elfelejtett-jelszo'
+        . (($data['email'] ?? '') !== '' ? '?email=' . rawurlencode($data['email']) : '');
+    ?>
+
     <?php if (!empty($errors['general'])): ?>
         <div class="alert alert-error mb-6" role="alert">
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
             </svg>
-            <span><?= e($errors['general']) ?></span>
+            <div>
+                <p><?= e($errors['general']) ?></p>
+                <p class="text-sm mt-1">
+                    Nem emlékszel a jelszavadra?
+                    <a href="<?= e($forgotHref) ?>" class="font-semibold underline">Kérj újat e-mailben</a>.
+                </p>
+            </div>
         </div>
     <?php endif; ?>
 
@@ -41,7 +54,12 @@
         </div>
 
         <div>
-            <label for="password" class="label">Jelszó</label>
+            <div class="flex items-baseline justify-between gap-3">
+                <label for="password" class="label">Jelszó</label>
+                <a href="<?= e($forgotHref) ?>" class="text-sm font-medium text-billiard-green-600 hover:underline">
+                    Elfelejtetted?
+                </a>
+            </div>
             <input type="password" id="password" name="password"
                    required autocomplete="current-password"
                    placeholder="••••••••"

@@ -428,6 +428,50 @@ HTML;
     }
 
     /**
+     * Az "elfelejtett jelszó" levél: hivatkozás az új jelszó beállításához.
+     *
+     * A levél jelszót nem tartalmaz, csak egy egyszer használható, lejáró
+     * hivatkozást. A gomb mellett a cím szövegként is szerepel, mert egyes
+     * levelezők a gombot nem jelenítik meg, vagy a tag máshová másolná.
+     *
+     * @param string $url     A teljes, abszolút visszaállító hivatkozás
+     * @param int    $minutes Ennyi percig érvényes a hivatkozás
+     */
+    public function sendPasswordResetLink(string $to, string $name, string $url, int $minutes): bool
+    {
+        $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+        $safeUrl = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+
+        $body = <<<HTML
+<p style="font-size: 16px;">Kedves <strong>{$safeName}</strong>,</p>
+
+<p>Új jelszót kértél az Okányi Biliárd Klub fiókodhoz. Az alábbi gombra
+kattintva megadhatod az új jelszavadat:</p>
+
+<p style="text-align: center; margin: 28px 0;">
+    <a href="{$safeUrl}" style="display: inline-block; background-color: #166534; color: #ffffff; text-decoration: none; font-weight: bold; padding: 12px 28px; border-radius: 6px;">Új jelszó megadása</a>
+</p>
+
+<p>Ha a gomb nem működik, másold be ezt a címet a böngésződbe:<br>
+<a href="{$safeUrl}" style="color: #166534; word-break: break-all;">{$safeUrl}</a></p>
+
+<p>A hivatkozás <strong>{$minutes} percig</strong> érvényes, és csak egyszer
+használható. Ha lejárt, a belépő oldalon kérhetsz újat.</p>
+
+<div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 15px; margin: 20px 0;">
+    <p style="margin: 0;">Ha nem te kérted, nyugodtan hagyd figyelmen kívül ezt
+    a levelet: a jelszavad nem változik meg.</p>
+</div>
+HTML;
+
+        return $this->send(
+            $to,
+            'Új jelszó kérése - Okányi Biliárd Klub',
+            $this->wrapHtml('Elfelejtett jelszó', $body)
+        );
+    }
+
+    /**
      * A klub egységes levélburkolata.
      *
      * Inline stílusokkal, mert a levelezőprogramok a <style> blokkot gyakran

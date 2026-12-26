@@ -226,6 +226,10 @@ foreach ($registrations as $registration) {
                                 <?= e($passwordErrors['currentPassword']) ?>
                             </p>
                         <?php endif; ?>
+                        <p class="field-hint">
+                            Nem emlékszel rá?
+                            <a href="/elfelejtett-jelszo" class="font-medium text-billiard-green-600 hover:underline">Kérj új jelszót e-mailben</a>.
+                        </p>
                     </div>
 
                     <div>
