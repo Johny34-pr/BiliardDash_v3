@@ -18,6 +18,9 @@ $router->get('/robots.txt', 'SitemapController@robots');
 // === Publikus útvonalak ===
 
 $router->get('/', 'HomeController@index');
+// Hírarchívum: kereső, rendezés és lapozás query paraméterrel
+// (?kereses=, ?rendezes=, ?oldal=). A főoldalon csak a legfrissebbek állnak.
+$router->get('/hirek', 'NewsController@index');
 $router->get('/hirek/{id}', 'NewsController@show');
 $router->get('/galeria', 'GalleryController@index');
 // Az "archiv" a paraméteres minta ELŐTT szerepel, hogy ne album

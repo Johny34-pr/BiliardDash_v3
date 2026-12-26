@@ -99,14 +99,19 @@ class HomeControllerTest extends TestCase
         $this->assertStringContainsString('Jelenleg nincsenek hírek', $output);
     }
 
-    public function testIndexLimitsTo10News(): void
+    /**
+     * A főoldal csak a legfrissebb 5 hírt mutatja, a többihez a
+     * "Továbbiak" gomb visz a /hirek archívumba.
+     */
+    public function testIndexShowsOnlyLatestFiveNewsAndMoreButton(): void
     {
         $stmt = $this->pdo->prepare(
             'INSERT INTO news (id, title, content, summary, published_at) VALUES (?, ?, ?, ?, ?)'
         );
 
         for ($i = 1; $i <= 12; $i++) {
-            $stmt->execute(["id-{$i}", "Hír {$i}", "<p>Tartalom</p>", "Összefoglaló {$i}", "2025-01-{$i} 10:00:00"]);
+            $day = sprintf('%02d', $i);
+            $stmt->execute(["id-{$i}", "Hír {$i}", "<p>Tartalom</p>", "Összefoglaló {$i}", "2025-01-{$day} 10:00:00"]);
         }
 
         ob_start();
@@ -114,11 +119,36 @@ class HomeControllerTest extends TestCase
         $controller->index();
         $output = ob_get_clean();
 
-        // Should show latest 10 (id-12 through id-3), not id-1 or id-2
-        $this->assertStringContainsString('Hír 12', $output);
-        $this->assertStringContainsString('Hír 3', $output);
-        $this->assertStringNotContainsString('>Hír 1<', $output);
-        $this->assertStringNotContainsString('>Hír 2<', $output);
+        // A legfrissebb 5 (id-12 ... id-8) látszik, a régebbiek nem
+        for ($i = 8; $i <= 12; $i++) {
+            $this->assertStringContainsString("/hirek/id-{$i}\"", $output);
+        }
+        for ($i = 1; $i <= 7; $i++) {
+            $this->assertStringNotContainsString("/hirek/id-{$i}\"", $output);
+        }
+
+        $this->assertStringContainsString('href="/hirek"', $output);
+        $this->assertStringContainsString('Továbbiak', $output);
+        $this->assertStringContainsString('5 / 12 hír', $output);
+    }
+
+    public function testIndexHidesMoreButtonWhenAllNewsFit(): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO news (id, title, content, summary, published_at) VALUES (?, ?, ?, ?, ?)'
+        );
+
+        for ($i = 1; $i <= 5; $i++) {
+            $stmt->execute(["id-{$i}", "Hír {$i}", "<p>Tartalom</p>", "Összefoglaló {$i}", "2025-01-0{$i} 10:00:00"]);
+        }
+
+        ob_start();
+        $controller = new HomeController();
+        $controller->index();
+        $output = ob_get_clean();
+
+        $this->assertStringNotContainsString('Továbbiak', $output);
+        $this->assertStringContainsString('5 hír', $output);
     }
 
     public function testIndexDisplaysDateFormatted(): void

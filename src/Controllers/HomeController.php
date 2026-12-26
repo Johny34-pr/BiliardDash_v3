@@ -9,6 +9,12 @@ use App\Services\NewsService;
 
 class HomeController
 {
+    /**
+     * A főoldalon megjelenő hírek száma. A régebbiek a /hirek archívumban
+     * érhetők el, kereséssel és rendezéssel.
+     */
+    public const LATEST_NEWS_LIMIT = 5;
+
     private NewsService $newsService;
 
     public function __construct()
@@ -19,11 +25,14 @@ class HomeController
     public function index(): void
     {
         try {
-            $news = $this->newsService->getLatestNews(10);
+            $news = $this->newsService->getLatestNews(self::LATEST_NEWS_LIMIT);
+            // Az összes hír száma dönti el, kell-e a "Továbbiak" gomb
+            $newsTotal = $this->newsService->countNews();
             $error = false;
         } catch (\Throwable $e) {
             error_log('[HomeController] Hír betöltési hiba: ' . $e->getMessage());
             $news = [];
+            $newsTotal = 0;
             $error = true;
         }
 

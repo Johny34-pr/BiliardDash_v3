@@ -101,7 +101,7 @@
 
     <!-- Cikk lábléc -->
     <footer class="mt-10 pt-8 border-t border-sand-200 flex flex-wrap items-center justify-between gap-4">
-        <a href="/" class="btn btn-secondary btn-sm">
+        <a href="/hirek" class="btn btn-secondary btn-sm">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/>
             </svg>

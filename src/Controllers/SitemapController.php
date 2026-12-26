@@ -140,6 +140,8 @@ class SitemapController
     {
         $urls = [
             $this->url('/', null, 'daily', '1.0'),
+            // Hírarchívum: a főoldal csak a legfrissebb néhány hírre mutat
+            $this->url('/hirek', null, 'daily', '0.8'),
             $this->url('/galeria', null, 'weekly', '0.8'),
             $this->url('/nevezes', null, 'daily', '0.9'),
             $this->url('/tarshonlapok', null, 'yearly', '0.4'),

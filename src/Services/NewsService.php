@@ -28,10 +28,24 @@ class NewsService
     }
 
     /**
-     * Egy hír lekérdezése ID alapján.
+     * Hírek keresése és rendezése a nyilvános archívumhoz.
      *
-     * @return array{id:string, title:string, content:string, summary:?string, published_at:string, created_at:string, updated_at:string}|null
+     * @param string $sort A News::SORTS egyik kulcsa; ismeretlennél a legújabb elöl
+     * @return array<array{id:string, title:string, summary:?string, published_at:string, created_at:string, updated_at:string}>
      */
+    public function searchNews(string $term, string $sort, int $limit, int $offset): array
+    {
+        return $this->newsModel->search($term, $sort, $limit, $offset);
+    }
+
+    /**
+     * A keresésre illeszkedő hírek száma (üres keresőszónál az összes).
+     */
+    public function countSearchNews(string $term): int
+    {
+        return $this->newsModel->countSearch($term);
+    }
+
     /**
      * A hírek száma (az áttekintő statisztikához).
      */
@@ -40,6 +54,11 @@ class NewsService
         return $this->newsModel->countAll();
     }
 
+    /**
+     * Egy hír lekérdezése ID alapján.
+     *
+     * @return array{id:string, title:string, content:string, summary:?string, published_at:string, created_at:string, updated_at:string}|null
+     */
     public function getNewsById(string $id): ?array
     {
         return $this->newsModel->findById($id);

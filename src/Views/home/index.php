@@ -9,8 +9,13 @@
  *
  * Reszponzív: egyoszlopos mobil, kétoszlopos tablet/asztali rács.
  *
- * @var array $news  Hírek tömbje (id, title, summary, published_at)
- * @var bool  $error Hiba történt-e a betöltés során
+ * A főoldal csak a legfrissebb néhány hírt mutatja (HomeController::
+ * LATEST_NEWS_LIMIT). Ha ennél több van, a "Továbbiak" gomb a kereshető
+ * és rendezhető /hirek archívumra visz.
+ *
+ * @var array $news      Hírek tömbje (id, title, summary, published_at)
+ * @var int   $newsTotal Az összes hír száma
+ * @var bool  $error     Hiba történt-e a betöltés során
  */
 
 $featured = null;
@@ -104,7 +109,11 @@ if (!$error && !empty($news)) {
         </div>
         <?php if (!$error && !empty($news)): ?>
             <p class="hidden sm:block text-sm text-sand-500 shrink-0 pb-1">
-                <?= count($news) ?> hír
+                <?php if ($newsTotal > count($news)): ?>
+                    <?= count($news) ?> / <?= $newsTotal ?> hír
+                <?php else: ?>
+                    <?= count($news) ?> hír
+                <?php endif; ?>
             </p>
         <?php endif; ?>
     </div>
@@ -180,6 +189,19 @@ if (!$error && !empty($news)) {
                         </a>
                     </article>
                 <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <!-- A régebbi hírek az archívumban: kereshetők és rendezhetők -->
+        <?php if ($newsTotal > count($news)): ?>
+            <div class="flex justify-center mt-8">
+                <a href="/hirek" class="btn btn-secondary">
+                    Továbbiak
+                    <span class="sr-only">(az összes, <?= $newsTotal ?> hír)</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/>
+                    </svg>
+                </a>
             </div>
         <?php endif; ?>
     <?php endif; ?>
